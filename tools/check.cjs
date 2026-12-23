@@ -78,7 +78,30 @@ async function run(browser, base, capture) {
       await page.click('.menu');
       await page.click('#navigation a[href$="#help"]');
       await page.waitForURL('**/#help');
+      await page.waitForSelector('#navigation a[href="#help"][aria-current="location"]',{state:'attached'});
       assert.ok(await page.locator('#help').evaluate(e=>e.getBoundingClientRect().top>=-1));
+    }
+  }
+  for (const [width,height] of sizes.filter(([w]) => [320,390,768,1024,1440].includes(w))) {
+    await page.setViewportSize({width,height});
+    for (const url of ['/news.html','/article.html?slug=missing','/admin.html']) {
+      await page.goto(url);
+      // WebKit skips links by default unless full keyboard access is enabled.
+      if (browser.browserType() === webkit) await page.locator('.skip').focus();
+      else await page.keyboard.press('Tab');
+      assert.equal(await page.locator('.skip:focus').count(),1,url+' skip link');
+      await page.keyboard.press('Enter');
+      await page.locator('#main:focus').waitFor();
+      if (url === '/admin.html') {
+        await page.keyboard.press('Tab');
+        assert.equal(await page.locator('#pw:focus').count(),1);
+        assert.notEqual(await page.locator('#pw').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+      } else {
+        if (width <= 896) await page.click('.menu');
+        assert.deepEqual(await page.locator('#navigation a:visible').allTextContents(),
+          ['Home','News','Resources','Help Desk','About MIDSA','Officer login']);
+      }
+      await geometry(page);
     }
   }
   await page.setViewportSize({width:390,height:844});

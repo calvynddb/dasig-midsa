@@ -10,23 +10,24 @@
   <link rel="stylesheet" href="editor.css">
 </head>
 <body class="news-editor">
+<a class="skip" href="#main">Skip to editor</a>
 <header class="editor-header">
   <div class="wrap editor-header-inner">
-    <a class="editor-brand" href="midsa.html">
+    <a class="editor-brand" href="midsa.html" aria-label="MIDSA home">
       <img src="assets/logo.png" alt="" width="38" height="38">
-      <span>MIDSA</span>
+      <span>MIDSA Officers</span>
     </a>
-    <nav aria-label="Editor">
+    <nav aria-label="Officer navigation">
       <a href="news.html">View news</a>
       <button class="button secondary" id="logout" type="button" hidden>Sign out</button>
     </nav>
   </div>
 </header>
 
-<main class="wrap editor-main">
+<main id="main" tabindex="-1" class="wrap editor-main">
   <section id="login" aria-labelledby="loginTitle">
     <form class="editor-login" id="loginForm">
-      <h1 id="loginTitle">News editor</h1>
+      <h1 id="loginTitle">Officer login</h1>
       <p>Sign in to manage MIDSA news.</p>
       <p id="loginNote" hidden>Your session ended. Sign in again to continue editing.</p>
       <div class="editor-field">

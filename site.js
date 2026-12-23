@@ -9,7 +9,21 @@ function toggleMenu(open) {
 toggleMenu(false);
 small.addEventListener('change', () => toggleMenu(false));
 menu.addEventListener('click', () => toggleMenu(nav.hidden));
-nav.addEventListener('click', () => toggleMenu(false));
+nav.addEventListener('click', event => {
+  if (event.target.closest('a')) toggleMenu(false);
+});
+document.addEventListener('click', event => {
+  if (small.matches && !event.target.closest('.mast')) toggleMenu(false);
+});
+function markSection() {
+  if (!document.body.classList.contains('home')) return;
+  const links = [...nav.querySelectorAll('a:not(.login)')];
+  const active = links.find(link => link.hash && link.hash === location.hash);
+  links.forEach(link => link.removeAttribute('aria-current'));
+  (active || links[0]).setAttribute('aria-current', active ? 'location' : 'page');
+}
+markSection();
+window.addEventListener('hashchange', markSection);
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && small.matches && !nav.hidden) {
     toggleMenu(false);
