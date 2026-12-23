@@ -56,7 +56,12 @@ h4{font-size:1.15rem}
 .tiles b::before,.tiles b::after{
   content:'';backface-visibility:hidden;background:var(--blue);transform:translateZ(.1px)
 }
-.tiles b::after{transform:rotate3d(var(--axis),180deg) translateZ(.1px)}
+.tiles b::after{
+  content:'[placeholder]';display:grid;place-items:center;
+  font:500 clamp(9px,2.6vw,16px)/1.2 Manrope,sans-serif;
+  transform:rotate3d(var(--axis),180deg) translateZ(.1px)
+}
+.tiles i:nth-child(18) b::after{align-items:end;padding-bottom:1rem}
 .identity{width:38%;padding:3rem 0}
 .identity img{width:clamp(9rem,13vw,12.75rem);margin:auto auto 1.35rem}
 .identity h1{font-size:clamp(3.5rem,7.9vw,8.5rem);font-weight:800;line-height:1;letter-spacing:-.045em;padding-right:.045em}
