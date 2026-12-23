@@ -3,7 +3,7 @@
 Run:  MIDSA_ADMIN_PASSWORD='choose-a-password' python3 server.py
 Then open http://127.0.0.1:8000  (admin: /admin.html). Put it behind HTTPS before going public."""
 import hmac, json, os, re, secrets, threading, time
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse
 
@@ -15,7 +15,12 @@ HOST, PORT = os.environ.get('HOST', '127.0.0.1'), int(os.environ.get('PORT', 800
 lock, sessions = threading.Lock(), {}
 SLUG, DATE = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$'), re.compile(r'^\d{4}-\d{2}-\d{2}$')
 SIGS = {b'\xff\xd8\xff': 'jpg', b'\x89PNG': 'png', b'GIF8': 'gif'}
-BLOCK = {'server.py', 'news.json', 'news.json.tmp'}
+PUBLIC = {'/midsa.html', '/news.html', '/article.html', '/admin.html', '/site.css',
+          '/editor.css', '/site.js', '/home.js', '/archive.js', '/story.js',
+          '/midsa-news.js', '/news-data.js'}
+
+def today():
+    return datetime.now(timezone(timedelta(hours=8))).date().isoformat()
 
 def load():
     if not os.path.exists(DB):
@@ -31,7 +36,7 @@ def save(d):
     os.replace(DB + '.tmp', DB)
 
 def live(a):
-    return a.get('status') == 'published' and a['publishedAt'] <= date.today().isoformat()
+    return a.get('status') == 'published' and a['publishedAt'] <= today()
 
 def clean(b, d, old=None):
     title = str(b.get('title', '')).strip()[:200]
@@ -43,9 +48,14 @@ def clean(b, d, old=None):
     cover = str(b.get('cover') or '').strip()
     if cover and not re.match(r'^(/uploads/[\w.-]+|https://\S+)$', cover):
         raise ValueError('Cover must be an uploaded image or an https:// link.')
-    pub = str(b.get('publishedAt') or date.today().isoformat())
+    if old and slug != old: raise ValueError('Existing story addresses cannot change.')
+    pub = str(b.get('publishedAt') or today())
     if not DATE.match(pub): raise ValueError('Invalid date.')
+    date.fromisoformat(pub)
     return {'slug': slug, 'title': title, 'category': b['category'], 'cover': cover,
+            'alt': str(b.get('alt', ''))[:240].strip(),
+            'caption': str(b.get('caption', ''))[:240].strip(),
+            'credit': str(b.get('credit', ''))[:200].strip(),
             'featured': bool(b.get('featured')), 'publishedAt': pub,
             'excerpt': str(b.get('excerpt', ''))[:300].strip(), 'author': str(b.get('author', ''))[:100].strip(),
             'body': str(b.get('body', ''))[:100000],
@@ -89,7 +99,7 @@ class H(SimpleHTTPRequestHandler):
         if not p.startswith('/api/admin/'): return self.send_json({'error': 'Not found.'}, 404)
         if not self.authed(): return self.send_json({'error': 'Please sign in again.'}, 401)
         if m == 'GET' and p == '/api/admin/news':
-            with lock: return self.send_json(load())
+            with lock: return self.send_json({**load(), 'today': today()})
         if m == 'POST' and p == '/api/admin/upload':
             n = int(self.headers.get('Content-Length') or 0)
             if not 0 < n <= 5_000_000: raise ValueError('Images must be under 5 MB.')
@@ -123,13 +133,21 @@ class H(SimpleHTTPRequestHandler):
                 else: a = clean(self.body_json(), d, slug); d['articles'][i] = a
             else: return self.send_json({'error': 'Not found.'}, 404)
             save(d)
-        return self.send_json({'article': a} if a else {'ok': True})
+        return self.send_json({'article': a, 'today': today()} if a else {'ok': True})
 
+    def public_file(self):
+        path = urlparse(self.path).path
+        if path == '/':
+            self.path = '/midsa.html'
+            return True
+        return path in PUBLIC or re.fullmatch(r'/(assets|uploads)/[\w-]+\.(png|jpg|jpeg|gif|webp|woff2|txt)', path)
+
+    def do_HEAD(self):
+        if not self.public_file(): return self.send_error(404)
+        super().do_HEAD()
     def do_GET(self):
         if self.route('GET'): return
-        path = urlparse(self.path).path
-        if os.path.basename(path) in BLOCK or '/.' in path: return self.send_error(404)
-        if path == '/' and not os.path.exists(os.path.join(ROOT, 'index.html')): self.path = '/midsa.html'
+        if not self.public_file(): return self.send_error(404)
         super().do_GET()
     def do_POST(self):
         if not self.route('POST'): self.send_error(404)
