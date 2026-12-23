@@ -1,33 +1,42 @@
 # MIDSA
 
-The MSU-IIT DOST Scholars’ Association website serves news, scholar resources, contact information and a password-protected news editor. It uses HTML, CSS, JavaScript and a Python standard-library server.
+The MSU-IIT DOST Scholars’ Association website serves news, scholar resources, contact information and a password-protected news editor. It uses HTML, CSS, JavaScript and a Django server. See the [architecture decision and module contracts](docs/ARCHITECTURE.md).
 
 [Desktop home](docs/screenshots/home-1440.png) | [Mobile home](docs/screenshots/home-390.png) | [Sample news archive](docs/screenshots/news-390.png) | [Officer sign-in](docs/screenshots/editor-login.png) | [Article editor](docs/screenshots/editor-form.png) | [News hover](docs/screenshots/news-popout.png)
 
 ## Run locally
 
-Start in the repository root with Python 3. Use PowerShell on Windows.
+Use Python 3.12 from the repository root. On Windows with PowerShell, run
 
 ~~~powershell
-python -B server.py
-~~~
-
-On the Windows machine used for this review, Python was available through Codex but absent from PATH. If you have the same bundled runtime, these PowerShell commands also set the interpreter for `npm test`.
-
-~~~powershell
-$env:PYTHON = "$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe"
+python -m venv .venv
+$env:PYTHON = (Resolve-Path .venv\Scripts\python.exe).Path
+& $env:PYTHON -m pip install -r requirements.txt
 & $env:PYTHON -B server.py
 ~~~
 
-On macOS or Linux, use `python3 -B server.py`. Open [the site](http://127.0.0.1:8000/) or [the editor](http://127.0.0.1:8000/admin.html). The terminal prints a temporary editor password unless you provide one. Stop with Ctrl+C.
+On macOS or Linux, run
+
+~~~sh
+python3 -m venv .venv
+export PYTHON="$PWD/.venv/bin/python"
+"$PYTHON" -m pip install -r requirements.txt
+"$PYTHON" -B server.py
+~~~
+
+If using uv, use `uv venv --python 3.12 .venv` and `uv pip install -r requirements.txt` instead of the venv and pip commands. Set PYTHON as above.
+
+Open [the site](http://127.0.0.1:8000/) or [the editor](http://127.0.0.1:8000/admin.html). The terminal prints a temporary editor password unless you provide one. Stop with Ctrl+C.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
+| `MIDSA_SECRET_KEY` | Random per process | Django signing secret. Supply through the environment for persistent sessions. |
+| `MIDSA_DATA_DIR` | `var/` | Private Django database directory. Keep outside asset directories. |
 | `HOST` | `127.0.0.1` | Listen on this computer only |
 | `PORT` | `8000` | HTTP port |
 | `MIDSA_ADMIN_PASSWORD` | Random on each start | Shared editor password. Supply through the process environment if needed. |
 
-The server does not load a `.env` file. Keep credentials out of Git. No Python packages, npm install or build step are needed to serve the included assets. A fresh server has no saved stories. The public pages show a [labeled local preview](#preview-the-sample-articles) until a story goes live. Editing requires the server.
+The server does not load a `.env` file. Keep credentials out of Git. Install the pinned Python packages in [requirements.txt](requirements.txt). Serving the included assets needs no npm build. A fresh server has no saved stories. The public pages show a [labeled local preview](#preview-the-sample-articles) until a story goes live. Editing requires the server.
 
 ## Issue 0 design implementation
 
@@ -102,7 +111,7 @@ node tools/branding.cjs "path/to/00 Branding"
 
 ## Browser checks
 
-The default suite uses installed Google Chrome. Set `PYTHON` to a Python executable if `python` is unavailable. On PowerShell, install the extra Playwright engines inside this project for the full run.
+Run `npm run build` for JavaScript syntax, Django system checks and isolated route tests. The default browser suite uses installed Google Chrome. Set `PYTHON` to a Python executable if `python` is unavailable. On PowerShell, install the extra Playwright engines inside this project for the full run.
 
 ~~~powershell
 $env:PLAYWRIGHT_BROWSERS_PATH = '0'

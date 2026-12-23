@@ -6,3 +6,4 @@ news.json.tmp
 uploads/
 .env
 .qa/
+var/

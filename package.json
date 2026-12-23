@@ -2,6 +2,7 @@
   "name": "midsa",
   "private": true,
   "scripts": {
+    "build": "node tools/build.cjs",
     "fonts": "node tools/fonts.cjs",
     "test": "node tools/check.cjs"
   },

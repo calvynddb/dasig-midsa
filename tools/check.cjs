@@ -291,12 +291,12 @@ async function main() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(),'midsa-test-'));
   let server;
   try {
-    for(const file of fs.readdirSync('.').filter(n => /\.(html|css|js)$/.test(n)||n==='server.py'||n==='assets')) {
+    for(const file of fs.readdirSync('.').filter(n => /\.(html|css|js)$/.test(n)||n==='server.py'||n==='assets'||n==='portal')) {
       fs.cpSync(file,path.join(tmp,file),{recursive:true});
     }
-    const launch = 'import server; http=server.ThreadingHTTPServer(("127.0.0.1",0),server.H); print(http.server_port,flush=True); http.serve_forever()';
+    const launch = 'import server,sys,threading; http=server.make_server("127.0.0.1",0); threading.Thread(target=http.serve_forever,daemon=True).start(); print(http.server_port,flush=True); sys.stdin.read(); http.shutdown(); http.server_close()';
     server = spawn(process.env.PYTHON || 'python',['-B','-c',launch],
-      {cwd:tmp, env:{...process.env,MIDSA_ADMIN_PASSWORD:password},stdio:['ignore','pipe','ignore']});
+      {cwd:tmp, env:{...process.env,MIDSA_ADMIN_PASSWORD:password,MIDSA_DATA_DIR:path.join(tmp,'var')},stdio:['pipe','pipe','ignore']});
     const port = await new Promise((resolve,reject) => {
       server.once('error',reject);
       server.once('exit',code => reject(new Error('Test server exited before startup with code '+code)));
@@ -309,7 +309,7 @@ async function main() {
       finally {await browser.close();}
     }
   } finally {
-    if(server && server.exitCode===null && server.pid) {server.kill();await once(server,'exit');}
+    if(server && server.exitCode===null && server.pid) {server.stdin.end();await once(server,'exit');}
     fs.rmSync(tmp,{recursive:true,force:true,maxRetries:3});
   }
 }
