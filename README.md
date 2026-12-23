@@ -31,7 +31,7 @@ The server does not load a `.env` file. Keep credentials out of Git. No Python p
 
 ## Issue 0 design implementation
 
-This pass applies the [enhancement plan](docs/MIDSA-DESIGN-REVIEW.md) to the existing pages. [Issue 0](MIDSA-ISSUES.md#issue-0) remains open under its full release checklist. Issues 01–13 retain their scope and status.
+This pass applies the [enhancement plan](docs/MIDSA-DESIGN-REVIEW.md) to the existing pages. [Issue 0 (GitHub #14)](https://github.com/calvynddb/dasig-midsa/issues/14) tracks the release checklist. [Issues #1–13](https://github.com/calvynddb/dasig-midsa/issues) cover the remaining work.
 
 | Area | What changed |
 | --- | --- |
