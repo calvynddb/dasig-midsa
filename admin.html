@@ -1,232 +1,650 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>News admin | dasig.midsa</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300..800&family=Montserrat:wght@300..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css">
-<style>
-  .panel{background:var(--tint);border-radius:var(--radius);padding:clamp(1.25rem,4vw,2.5rem)}
-  .narrow{max-width:26rem;margin:2rem auto}
-  .narrow h1{font-size:2.2rem;margin-bottom:1rem}
-  form{display:grid;gap:1.1rem}
-  label{display:grid;gap:.35rem;font-weight:700;font-size:.9rem}
-  input,select,textarea{font:inherit;font-weight:400;padding:.7rem .9rem;border:1px solid rgba(0,0,0,.18);border-radius:12px;background:#fff;width:100%}
-  textarea{min-height:7rem;resize:vertical}
-  #body{min-height:22rem;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92rem}
-  .row{display:grid;gap:1.1rem;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));align-items:end}
-  .inline{display:flex;gap:.6rem;align-items:center}
-  .check{display:flex;align-items:center;gap:.6rem;font-weight:700}
-  .check input{width:auto}
-  .hint{font-size:.8rem;font-weight:400;opacity:.75}
-  .bar{display:flex;flex-wrap:wrap;gap:.75rem;justify-content:space-between;align-items:center;margin-bottom:1.25rem}
-  .bar h1{margin:0}
-  .actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:.5rem}
-  .tablewrap{overflow-x:auto;background:#fff;border-radius:24px;border:1px solid rgba(0,0,0,.1)}
-  table{width:100%;border-collapse:collapse;min-width:40rem}
-  th,td{text-align:left;padding:.9rem 1.1rem;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:middle}
-  th{font-size:.8rem;opacity:.7}
-  tr:last-child td{border-bottom:0}
-  .badge{display:inline-block;padding:.2rem .7rem;border-radius:999px;font-size:.8rem;font-weight:700;background:var(--tint);color:var(--main)}
-  .badge.draft{background:#eee;color:#555}
-  .badge.sched{background:var(--tint-2)}
-  .link{background:none;border:0;color:var(--main);font:700 .9rem var(--font);cursor:pointer;padding:.2rem .4rem;text-decoration:underline}
-  .link.del{color:#B00020}
-  .editor{display:grid;gap:2rem;grid-template-columns:1fr 1fr;align-items:start}
-  .preview{background:#fff;border-radius:24px;padding:1.5rem;min-height:12rem}
-  .preview h3{color:var(--main);font-size:1.6rem;margin-bottom:.75rem}
-  .thumb{max-width:14rem;border-radius:16px;margin-top:.5rem}
-  #toast{position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%);padding:.8rem 1.4rem;border-radius:14px;background:var(--dark);color:#fff;font-weight:700;z-index:20}
-  #toast.err{background:#B00020}
-  @media(max-width:900px){.editor{grid-template-columns:1fr}}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>News editor | MIDSA</title>
+  <link rel="icon" href="assets/logo.png">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="editor.css">
 </head>
-<body>
-<header class="topbar">
-  <a class="brand" href="midsa.html" aria-label="dasig.MIDSA home">
-    <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#E8E8E8"/><line x1="0" y1="0" x2="40" y2="40" stroke="#C4C4C4" stroke-width="1.5"/></svg>
-    <span>admin</span></a>
-  <nav aria-label="Admin"><a href="news.html">View news</a><button class="btn sec" id="logout" hidden>Sign out</button></nav>
+<body class="news-editor">
+<header class="editor-header">
+  <div class="wrap editor-header-inner">
+    <a class="editor-brand" href="midsa.html">
+      <img src="assets/logo.png" alt="" width="38" height="38">
+      <span>MIDSA</span>
+    </a>
+    <nav aria-label="Editor">
+      <a href="news.html">View news</a>
+      <button class="button secondary" id="logout" type="button" hidden>Sign out</button>
+    </nav>
+  </div>
 </header>
 
-<main class="wrap">
-  <!-- Sign in -->
-  <section id="login">
-    <form class="panel narrow" id="loginForm">
-      <h1>Editor sign in</h1>
-      <label>Password<input type="password" id="pw" required autocomplete="current-password"></label>
-      <button class="btn">Sign in</button>
+<main class="wrap editor-main">
+  <section id="login" aria-labelledby="loginTitle">
+    <form class="editor-login" id="loginForm">
+      <h1 id="loginTitle">News editor</h1>
+      <p>Sign in to manage MIDSA news.</p>
+      <p id="loginNote" hidden>Your session ended. Sign in again to continue editing.</p>
+      <div class="editor-field">
+        <label for="pw">Editor password</label>
+        <input type="password" id="pw" autocomplete="current-password" aria-describedby="loginError" required>
+        <p id="loginError" class="editor-error" role="alert"></p>
+      </div>
+      <button class="button" id="signIn">Sign in</button>
     </form>
   </section>
 
-  <!-- Article list -->
-  <section id="dash" hidden>
-    <div class="bar"><h1>Articles</h1><button class="btn" id="newBtn">New article</button></div>
-    <div class="tablewrap">
-      <table>
-        <thead><tr><th>Title</th><th>Category</th><th>Date</th><th>Status</th><th><span class="sr" style="position:absolute;left:-9999px">Actions</span></th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
+  <section id="dash" aria-labelledby="listTitle" hidden>
+    <div class="editor-heading">
+      <h1 id="listTitle" tabindex="-1">Articles</h1>
+      <button class="button" id="newBtn" type="button">New article</button>
+    </div>
+    <p id="listStatus" class="editor-hint" role="status"></p>
+    <ul id="rows" class="editor-rows"></ul>
+  </section>
+
+  <section id="editor" aria-labelledby="edTitle" hidden>
+    <div class="editor-heading">
+      <h1 id="edTitle">New article</h1>
+      <button class="button secondary" id="back" type="button">Back to list</button>
+    </div>
+    <p id="dirty" class="editor-hint" role="status"></p>
+    <form id="form" novalidate>
+      <fieldset>
+        <legend>Story</legend>
+        <div class="editor-field">
+          <label for="title">Title</label>
+          <input id="title" maxlength="200" required aria-describedby="titleError">
+          <p class="editor-error" id="titleError"></p>
+        </div>
+        <div class="editor-field">
+          <label for="excerpt">Summary</label>
+          <p class="editor-hint" id="summaryHint">Shown in the news list. Up to 300 characters.</p>
+          <textarea id="excerpt" maxlength="300" rows="3" aria-describedby="summaryHint"></textarea>
+        </div>
+        <div class="editor-field">
+          <div class="editor-field-heading">
+            <label for="body">Article text</label>
+            <a id="previewJump" href="#previewHeading">Preview article</a>
+          </div>
+          <p class="editor-hint" id="bodyHint">Use a blank line for a new paragraph, ## for a subheading, and **text** for bold.</p>
+          <textarea id="body" maxlength="100000" rows="12" aria-describedby="bodyHint"></textarea>
+        </div>
+        <div class="editor-field">
+          <label for="author">Byline</label>
+          <input id="author" maxlength="100">
+        </div>
+      </fieldset>
+
+      <section class="editor-preview" aria-labelledby="previewHeading">
+        <div class="editor-field-heading">
+          <h2 id="previewHeading" tabindex="-1">Preview</h2>
+          <a id="backToStory" href="#body">Back to article text</a>
+        </div>
+        <div id="preview"></div>
+        <details>
+          <summary>News listing preview</summary>
+          <div id="cardPreview"></div>
+        </details>
+      </section>
+
+      <fieldset>
+        <legend>Cover image</legend>
+        <div class="editor-field">
+          <label for="cover">Image URL</label>
+          <p class="editor-hint" id="coverHint">Paste an HTTPS image URL or choose a file below.</p>
+          <input id="cover" type="text" inputmode="url" aria-describedby="coverHint coverError">
+          <p class="editor-error" id="coverError"></p>
+        </div>
+        <div class="editor-field">
+          <label for="file">Upload a file</label>
+          <p class="editor-hint" id="fileHint">JPG, PNG, GIF or WebP, up to 5 MB.</p>
+          <input type="file" id="file" accept="image/jpeg,image/png,image/gif,image/webp" aria-describedby="fileHint uploadStatus uploadError">
+          <p class="editor-hint" id="uploadStatus" role="status"></p>
+          <p class="editor-error" id="uploadError" role="alert"></p>
+        </div>
+        <div>
+          <button class="button secondary" type="button" id="clearCover">Use no cover</button>
+        </div>
+        <figure class="editor-crop" id="coverCrop" hidden>
+          <div id="thumb"></div>
+          <figcaption class="editor-hint">News listing crop</figcaption>
+        </figure>
+        <div class="editor-field">
+          <label for="alt">Alternative text</label>
+          <p class="editor-hint" id="altHint">Describe what the photo shows. Leave blank for decorative images.</p>
+          <input id="alt" maxlength="240" aria-describedby="altHint">
+        </div>
+        <div class="editor-pair">
+          <div class="editor-field">
+            <label for="caption">Caption</label>
+            <input id="caption" maxlength="240">
+          </div>
+          <div class="editor-field">
+            <label for="credit">Photo credit</label>
+            <input id="credit" maxlength="200">
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Publication</legend>
+        <div class="editor-field">
+          <label for="category">Category</label>
+          <div class="editor-field-heading">
+            <select id="category" required aria-describedby="categoryError"></select>
+            <button class="button secondary" type="button" id="addCat">Add category</button>
+          </div>
+          <p class="editor-error" id="categoryError"></p>
+        </div>
+        <div class="editor-field">
+          <label for="slug">Article URL slug</label>
+          <p class="editor-hint" id="slugHint">Use lowercase letters, numbers and single hyphens. The URL stays fixed after saving.</p>
+          <input id="slug" maxlength="80" required pattern="[a-z0-9]+(-[a-z0-9]+)*" aria-describedby="slugHint slugError">
+          <p class="editor-error" id="slugError"></p>
+        </div>
+        <div class="editor-pair">
+          <div class="editor-field">
+            <label for="publishedAt">Publication date</label>
+            <input type="date" id="publishedAt" required aria-describedby="dateStatus publishedAtError">
+            <p class="editor-error" id="publishedAtError"></p>
+          </div>
+          <div class="editor-field">
+            <label for="status">Visibility</label>
+            <select id="status" aria-describedby="dateStatus">
+              <option value="draft">Draft</option>
+              <option value="published">Publish</option>
+            </select>
+          </div>
+        </div>
+        <p class="editor-hint" id="dateStatus" role="status"></p>
+        <label class="editor-check"><input type="checkbox" id="featured"> Feature on the home page</label>
+      </fieldset>
+
+      <div class="editor-actions">
+        <button class="button" type="submit" id="saveBtn">Save article</button>
+        <button class="button secondary" type="button" id="cancel">Cancel</button>
+      </div>
+      <p id="formError" class="editor-error" role="alert" tabindex="-1"></p>
+    </form>
+    <div class="editor-danger" id="deleteSection" hidden>
+      <h2>Delete this article</h2>
+      <p>Deletion is permanent. To take an article offline and keep it in the editor, save it as a draft.</p>
+      <button class="button secondary" type="button" id="delBtn">Delete article</button>
     </div>
   </section>
-
-  <!-- Editor -->
-  <section id="editor" hidden>
-    <div class="bar"><h1 id="edTitle">New article</h1><button class="btn sec" id="back" type="button">Back to list</button></div>
-    <form id="form" class="panel" novalidate>
-      <label>Title<input id="title" required maxlength="200"></label>
-      <div class="row">
-        <label>Slug (web address)<input id="slug" maxlength="80" placeholder="auto-filled from the title"></label>
-        <label>Category
-          <span class="inline"><select id="category"></select><button type="button" class="btn sec" id="addCat">Add</button></span>
-        </label>
-      </div>
-      <div class="row">
-        <label>Publish date<input type="date" id="publishedAt" required></label>
-        <label>Status<select id="status"><option value="draft">Draft (hidden)</option><option value="published">Published</option></select></label>
-        <label>Author<input id="author" maxlength="100"></label>
-      </div>
-      <label>Summary <span class="hint">Shown on cards, up to 300 characters.</span><textarea id="excerpt" maxlength="300" style="min-height:5rem"></textarea></label>
-      <label>Cover image
-        <input id="cover" placeholder="https://… or upload below">
-        <input type="file" id="file" accept="image/jpeg,image/png,image/gif,image/webp">
-        <img id="thumb" class="thumb" alt="" hidden>
-      </label>
-      <label class="check"><input type="checkbox" id="featured"> Feature on the home page</label>
-      <div class="editor">
-        <label>Story <span class="hint">Blank line = new paragraph &middot; ## Subheading &middot; **bold**</span><textarea id="body"></textarea></label>
-        <div><strong style="font-size:.9rem">Preview</strong><div class="preview prose" id="preview"></div></div>
-      </div>
-      <div class="actions">
-        <button class="btn" type="submit">Save article</button>
-        <button class="btn sec" type="button" id="cancel">Cancel</button>
-        <button class="btn danger" type="button" id="delBtn" hidden>Delete</button>
-      </div>
-    </form>
-  </section>
 </main>
-<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<dialog id="categoryDialog" aria-labelledby="categoryTitle">
+  <form id="categoryForm">
+    <h2 id="categoryTitle">Add category</h2>
+    <div class="editor-field">
+      <label for="categoryName">Category name</label>
+      <input id="categoryName" maxlength="40" autofocus required aria-describedby="categoryDialogError">
+      <p id="categoryDialogError" class="editor-error" role="alert"></p>
+    </div>
+    <div class="editor-actions">
+      <button class="button" id="categorySave">Add category</button>
+      <button class="button secondary" type="button" id="categoryCancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
 
 <script src="midsa-news.js"></script>
 <script>
 (function () {
   const $ = id => document.getElementById(id);
-  const today = () => new Date().toISOString().slice(0, 10);
-  let token = sessionStorage.getItem('midsa_token'), D = { categories: [], articles: [] }, editing = null, slugTouched = false, tt;
+  const fields = ['title', 'excerpt', 'body', 'author', 'cover', 'alt', 'caption', 'credit', 'category', 'slug', 'publishedAt', 'status'];
+  const errorFields = ['title', 'cover', 'category', 'slug', 'publishedAt'];
+  const coverPattern = /^(?:\/uploads\/[\w.-]+|https:\/\/\S+)$/;
+  const manilaDate = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Manila' });
+  let token = sessionStorage.getItem('midsa_token');
+  let data = { articles: [], categories: [] };
+  let viewName, editing, slugTouched, baseline, resumeEditor;
+  let uploading = false, uploadFailed = false, saving = false, categorySaving = false, loggingIn = false;
 
-  function toast(msg, err) {
-    const t = $('toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.hidden = false;
-    clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 4000);
+  function today() {
+    const parts = Object.fromEntries(manilaDate.formatToParts().map(({ type, value }) => [type, value]));
+    return data.today || [parts.year, parts.month, parts.day].join('-');
   }
-  function view(name) {
-    ['login', 'dash', 'editor'].forEach(v => $(v).hidden = v !== name);
+
+  function formData() {
+    return Object.assign(Object.fromEntries(fields.map(id => [id, $(id).value])), {
+      featured: $('featured').checked
+    });
+  }
+
+  function isDirty() {
+    return JSON.stringify(formData()) !== baseline || uploading || uploadFailed;
+  }
+
+  function leavePage(event) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+
+  function updateControls() {
+    const hasUnsavedWork = (viewName === 'editor' || resumeEditor) && isDirty();
+    const message = hasUnsavedWork ? 'Unsaved changes' : '';
+    if ($('dirty').textContent !== message) $('dirty').textContent = message;
+    if (hasUnsavedWork) window.addEventListener('beforeunload', leavePage);
+    else window.removeEventListener('beforeunload', leavePage);
+    $('saveBtn').disabled = uploading || uploadFailed || saving;
+    for (const id of ['cover', 'file']) $(id).disabled = uploading || saving;
+    for (const id of ['clearCover', 'delBtn', 'back', 'cancel', 'logout']) {
+      $(id).disabled = uploading || saving;
+    }
+    for (const id of [...fields.filter(id => id !== 'cover'), 'featured', 'addCat']) $(id).disabled = saving;
+  }
+
+  function view(name, focus) {
+    viewName = name;
+    ['login', 'dash', 'editor'].forEach(id => $(id).hidden = id !== name);
     $('logout').hidden = name === 'login';
-    scrollTo(0, 0);
+    window.scrollTo(0, 0);
+    updateControls();
+    if (focus) $(focus).focus({ preventScroll: true });
   }
-  function signOut() { token = null; sessionStorage.removeItem('midsa_token'); view('login'); }
 
-  async function api(path, opt = {}) {
+  function clearSession() {
+    token = null;
+    sessionStorage.removeItem('midsa_token');
+  }
+
+  async function api(path, method = 'GET', body) {
     const headers = { 'X-Admin-Token': token || '' };
-    if (opt.json) headers['Content-Type'] = 'application/json';
-    const r = await fetch(path, { method: opt.method || 'GET', headers, body: opt.json ? JSON.stringify(opt.json) : opt.body });
-    const j = await r.json().catch(() => ({}));
-    if (r.status === 401 && path !== '/api/login') signOut();
-    if (!r.ok) throw new Error(j.error || 'Something went wrong.');
-    return j;
+    if (body && !(body instanceof File)) {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(body);
+    }
+    const response = await fetch(path, { method, headers, body });
+    const result = await response.json().catch(() => ({}));
+    if (response.status === 401 && path !== '/api/login') {
+      resumeEditor = viewName === 'editor';
+      clearSession();
+      if ($('categoryDialog').open) $('categoryDialog').close();
+      $('loginNote').hidden = !resumeEditor;
+      view('login', 'pw');
+    }
+    if (!response.ok) throw new Error(result.error || 'The request failed. Try again.');
+    return result;
   }
 
-  async function refresh() {
-    D = await api('/api/admin/news');
-    const cats = Object.fromEntries(D.categories.map(c => [c.slug, c.name]));
-    const rows = [...D.articles].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-    $('rows').innerHTML = rows.length ? rows.map(a => {
-      const st = a.status !== 'published' ? ['draft', 'Draft'] : a.publishedAt > today() ? ['sched', 'Scheduled'] : ['', 'Published'];
-      return `<tr><td><strong>${esc(a.title)}</strong>${a.featured ? ' <span class="badge">Featured</span>' : ''}</td>
-        <td>${esc(cats[a.category] || '')}</td><td>${fmtDate(a.publishedAt)}</td>
-        <td><span class="badge ${st[0]}">${st[1]}</span></td>
-        <td><button class="link" data-edit="${esc(a.slug)}">Edit</button>
-            <button class="link del" data-del="${esc(a.slug)}">Delete</button></td></tr>`;
-    }).join('') : '<tr><td colspan="5">No articles yet. Click <strong>New article</strong> to write the first one.</td></tr>';
-    $('category').innerHTML = D.categories.map(c => `<option value="${esc(c.slug)}">${esc(c.name)}</option>`).join('');
+  function articleStatus(article) {
+    if (article.status !== 'published') return 'Draft';
+    return article.publishedAt > today() ? 'Scheduled' : 'Published';
   }
 
-  function setThumb() { const v = $('cover').value.trim(); $('thumb').hidden = !v; if (v) $('thumb').src = v; }
-  function preview() {
-    $('preview').innerHTML = '<h3>' + esc($('title').value || 'Untitled') + '</h3>' + renderBody($('body').value);
-  }
-  function openEditor(a) {
-    editing = a ? a.slug : null; slugTouched = !!a;
-    $('edTitle').textContent = a ? 'Edit article' : 'New article';
-    $('title').value = a ? a.title : ''; $('slug').value = a ? a.slug : '';
-    if (D.categories.length) $('category').value = a ? a.category : D.categories[0].slug;
-    $('publishedAt').value = a ? a.publishedAt : today();
-    $('status').value = a ? a.status : 'draft';
-    $('author').value = a ? a.author || '' : ''; $('excerpt').value = a ? a.excerpt || '' : '';
-    $('cover').value = a ? a.cover || '' : ''; $('file').value = '';
-    $('featured').checked = !!(a && a.featured); $('body').value = a ? a.body || '' : '';
-    $('delBtn').hidden = !a; setThumb(); preview(); view('editor'); $('title').focus();
-  }
-  async function remove(slug) {
-    const a = D.articles.find(x => x.slug === slug);
-    if (!a || !confirm('Delete "' + a.title + '"? This cannot be undone.')) return;
-    try { await api('/api/admin/articles/' + encodeURIComponent(slug), { method: 'DELETE' }); await refresh(); view('dash'); toast('Article deleted.'); }
-    catch (e) { toast(e.message, true); }
+  function publicationText(article) {
+    if (articleStatus(article) === 'Scheduled') return 'Scheduled for ' + fmtDate(article.publishedAt) + ' (Philippine time)';
+    if (articleStatus(article) === 'Published') return 'Published ' + fmtDate(article.publishedAt);
+    return 'Draft';
   }
 
-  $('loginForm').addEventListener('submit', async e => {
-    e.preventDefault();
+  function renderList(message = '') {
+    const cats = Object.fromEntries(data.categories.map(c => [c.slug, c.name]));
+    const articles = [...data.articles].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+    $('rows').innerHTML = articles.map(a => {
+      const status = articleStatus(a);
+      return `<li>
+        <div>
+          <h2>${esc(a.title)}</h2>
+          <p class="editor-row-meta">
+            <span class="editor-state ${status.toLowerCase()}">${esc(publicationText(a))}</span>
+            ${cats[a.category] ? `<span>${esc(cats[a.category])}</span>` : ''}
+            ${a.featured ? '<span>Featured</span>' : ''}
+          </p>
+        </div>
+        <button class="button secondary" data-edit="${esc(a.slug)}" aria-label="Edit ${esc(a.title)}" type="button">Edit</button>
+      </li>`;
+    }).join('');
+    $('listStatus').textContent = message || (articles.length ? '' : 'No articles yet. Select New article to write the first one.');
+  }
+
+  function renderCategories(selected) {
+    $('category').innerHTML = '<option value="">Choose a category</option>' +
+      data.categories.map(c => `<option value="${esc(c.slug)}">${esc(c.name)}</option>`).join('');
+    $('category').value = selected || '';
+  }
+
+  function renderPreview() {
+    const a = formData();
+    const title = esc(a.title.trim() || 'Untitled article');
+    const category = esc(data.categories.find(c => c.slug === a.category)?.name || '');
+    const date = a.publishedAt ? `<time datetime="${esc(a.publishedAt)}">${esc(fmtDate(a.publishedAt))}</time>` : '';
+    const byline = a.author.trim() ? `<span>By ${esc(a.author)}</span>` : '';
+    const image = coverPattern.test(a.cover.trim()) && !$('coverCrop').hidden
+      ? `<img class="cover" src="${esc(a.cover.trim())}" alt="${esc(a.alt)}">` : '';
+    const caption = [a.caption, a.credit].filter(value => value.trim()).map(esc).join(' — ');
+    $('preview').innerHTML = `<article class="article">
+      ${category ? `<p class="editor-preview-category">${category}</p>` : ''}
+      <h3>${title}</h3>
+      ${byline || date ? `<p class="editor-preview-meta meta">${[byline, date].filter(Boolean).join('<br>')}</p>` : ''}
+      ${a.excerpt.trim() ? `<p class="summary">${esc(a.excerpt)}</p>` : ''}
+      ${image ? `<figure>${image}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>` : ''}
+      <div class="prose">${renderBody(a.body)}</div>
+    </article>`;
+    const article = { ...a, title: a.title.trim() || 'Untitled article',
+      publishedAt: a.publishedAt || today(), cover: image ? a.cover.trim() : '' };
+    const categoryNames = Object.fromEntries(data.categories.map(c => [c.slug, c.name]));
+    const card = document.createElement('template');
+    card.innerHTML = cardHTML(article, categoryNames);
+    const cardPreview = document.createElement('div');
+    cardPreview.className = 'card';
+    cardPreview.append(...card.content.firstElementChild.childNodes);
+    $('cardPreview').replaceChildren(cardPreview);
+    if (a.featured) {
+      const hint = document.createElement('p');
+      hint.className = 'editor-hint';
+      hint.textContent = 'Featured on the home page when published';
+      $('cardPreview').append(hint);
+    }
+    const status = a.status !== 'published'
+      ? 'The article stays hidden while it is a draft.'
+      : a.publishedAt > today() ? publicationText(a) : 'The article appears in News after you save it.';
+    if ($('dateStatus').textContent !== status) $('dateStatus').textContent = status;
+  }
+
+  function renderCover() {
+    const url = $('cover').value.trim();
+    const container = $('thumb');
+    $('coverCrop').hidden = true;
+    container.replaceChildren();
+    renderPreview();
+    if (!coverPattern.test(url)) return;
+    const image = new Image();
+    image.alt = '';
+    image.addEventListener('load', () => {
+      if (!container.contains(image)) return;
+      $('coverCrop').hidden = false;
+      setError('cover', '');
+      renderPreview();
+    }, { once: true });
+    image.addEventListener('error', () => {
+      if (!container.contains(image)) return;
+      setError('cover', 'The cover preview could not load. Check the URL or use another image.');
+    }, { once: true });
+    container.append(image);
+    image.src = url;
+  }
+
+  function setError(id, message) {
+    $(id + 'Error').textContent = message;
+    if (message) $(id).setAttribute('aria-invalid', 'true');
+    else $(id).removeAttribute('aria-invalid');
+  }
+
+  function openEditor(article) {
+    editing = article?.slug || null;
+    slugTouched = !!editing;
+    const defaults = { publishedAt: today(), status: 'draft' };
+    renderCategories(article?.category || data.categories[0]?.slug);
+    for (const id of fields.filter(id => id !== 'category')) $(id).value = article?.[id] ?? defaults[id] ?? '';
+    $('slug').readOnly = !!editing;
+    $('file').value = '';
+    $('featured').checked = !!article?.featured;
+    $('edTitle').textContent = editing ? 'Edit article' : 'New article';
+    $('deleteSection').hidden = !editing;
+    for (const id of errorFields) setError(id, '');
+    for (const id of ['formError', 'uploadError', 'uploadStatus']) $(id).textContent = '';
+    uploadFailed = false;
+    baseline = JSON.stringify(formData());
+    renderCover();
+    view('editor', 'title');
+  }
+
+  function discardAllowed() {
+    return viewName !== 'editor' || (!uploading && !saving &&
+      (!isDirty() || confirm('Discard your unsaved article changes?')));
+  }
+
+  function leaveEditor() {
+    if (!discardAllowed()) return;
+    renderList();
+    view('dash', 'listTitle');
+  }
+
+  $('loginForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (loggingIn) return;
+    loggingIn = true;
+    $('signIn').disabled = true;
+    $('loginError').textContent = '';
+    $('pw').removeAttribute('aria-invalid');
     try {
-      token = (await api('/api/login', { method: 'POST', json: { password: $('pw').value } })).token;
-      sessionStorage.setItem('midsa_token', token); $('pw').value = '';
-      await refresh(); view('dash');
-    } catch (err) { toast(location.protocol === 'file:' ? 'Run server.py and open this page from it.' : err.message, true); }
-  });
-  $('logout').onclick = signOut;
-  $('newBtn').onclick = () => openEditor(null);
-  $('back').onclick = $('cancel').onclick = () => view('dash');
-  $('delBtn').onclick = () => remove(editing);
-  $('rows').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.edit) openEditor(D.articles.find(a => a.slug === b.dataset.edit));
-    if (b.dataset.del) remove(b.dataset.del);
+      token = (await api('/api/login', 'POST', { password: $('pw').value })).token;
+      sessionStorage.setItem('midsa_token', token);
+      $('pw').value = '';
+      data = await api('/api/admin/news');
+      finishSignIn();
+    } catch (error) {
+      $('loginError').textContent = location.protocol === 'file:' ? 'Open the editor through server.py to sign in.' : error.message;
+      $('pw').setAttribute('aria-invalid', 'true');
+      $('pw').focus();
+    } finally {
+      $('signIn').disabled = false;
+      loggingIn = false;
+    }
   });
 
-  $('title').addEventListener('input', () => {
-    if (!slugTouched) $('slug').value = $('title').value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
-    preview();
-  });
-  $('slug').addEventListener('input', () => slugTouched = true);
-  $('body').addEventListener('input', preview);
-  $('cover').addEventListener('change', setThumb);
+  function finishSignIn() {
+    const returning = resumeEditor;
+    resumeEditor = false;
+    $('loginNote').hidden = true;
+    $('loginError').textContent = '';
+    $('pw').removeAttribute('aria-invalid');
+    renderList();
+    if (returning) {
+      renderCategories($('category').value);
+      renderPreview();
+    }
+    view(returning ? 'editor' : 'dash', returning ? 'title' : 'listTitle');
+  }
 
+  $('logout').addEventListener('click', () => {
+    if (!discardAllowed()) return;
+    clearSession();
+    $('loginNote').hidden = true;
+    view('login', 'pw');
+  });
+  $('newBtn').addEventListener('click', () => openEditor());
+  $('back').addEventListener('click', leaveEditor);
+  $('cancel').addEventListener('click', leaveEditor);
+  $('rows').addEventListener('click', event => {
+    const slug = event.target.closest('button[data-edit]')?.dataset.edit;
+    if (slug) openEditor(data.articles.find(a => a.slug === slug));
+  });
+  for (const [link, target] of [['previewJump', 'previewHeading'], ['backToStory', 'body']]) {
+    $(link).addEventListener('click', event => {
+      event.preventDefault();
+      $(target).focus();
+      $(target).scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  $('form').addEventListener('input', event => {
+    const id = event.target.id;
+    if (errorFields.includes(id)) setError(id, '');
+    $('formError').textContent = '';
+    if (id === 'title' && !slugTouched) {
+      $('slug').value = $('title').value.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+        .slice(0, 80).replace(/^-|-$/g, '');
+    }
+    if (id === 'slug') slugTouched = true;
+    if (id === 'cover') {
+      uploadFailed = false;
+      $('file').value = '';
+      $('uploadError').textContent = '';
+      $('uploadStatus').textContent = '';
+      renderCover();
+    } else {
+      renderPreview();
+    }
+    updateControls();
+  });
+
+  $('clearCover').addEventListener('click', () => {
+    for (const id of ['cover', 'file', 'alt', 'caption', 'credit']) $(id).value = '';
+    uploadFailed = false;
+    $('uploadError').textContent = '';
+    $('uploadStatus').textContent = 'No cover selected.';
+    setError('cover', '');
+    renderCover();
+    updateControls();
+  });
   $('file').addEventListener('change', async () => {
-    const f = $('file').files[0]; if (!f) return;
-    try { const r = await api('/api/admin/upload', { method: 'POST', body: f }); $('cover').value = r.url; setThumb(); toast('Image uploaded.'); }
-    catch (e) { toast(e.message, true); }
-  });
-  $('addCat').onclick = async () => {
-    const name = prompt('New category name'); if (!name) return;
-    try { const r = await api('/api/admin/categories', { method: 'POST', json: { name } }); await refresh(); $('category').value = r.slug; }
-    catch (e) { toast(e.message, true); }
-  };
-
-  $('form').addEventListener('submit', async e => {
-    e.preventDefault();
-    const data = { title: $('title').value, slug: $('slug').value, category: $('category').value, publishedAt: $('publishedAt').value,
-      status: $('status').value, author: $('author').value, excerpt: $('excerpt').value, cover: $('cover').value,
-      featured: $('featured').checked, body: $('body').value };
+    const file = $('file').files[0];
+    if (!file || uploading) return;
+    uploading = true;
+    uploadFailed = false;
+    $('uploadError').textContent = '';
+    $('uploadStatus').textContent = 'Uploading image…';
+    updateControls();
     try {
-      await api(editing ? '/api/admin/articles/' + encodeURIComponent(editing) : '/api/admin/articles',
-        { method: editing ? 'PUT' : 'POST', json: data });
-      await refresh(); view('dash');
-      toast(data.status === 'published' ? 'Saved and published.' : 'Saved as draft.');
-    } catch (err) { toast(err.message, true); }
+      if (file.size > 5_000_000) throw new Error('Choose an image up to 5 MB.');
+      $('cover').value = (await api('/api/admin/upload', 'POST', file)).url;
+      $('uploadStatus').textContent = 'Image uploaded. Save the article to keep this cover.';
+      setError('cover', '');
+      renderCover();
+    } catch (error) {
+      uploadFailed = true;
+      $('uploadStatus').textContent = '';
+      $('uploadError').textContent = error.message + ' Choose another file, enter an image URL, or use no cover.';
+    } finally {
+      $('file').value = '';
+      uploading = false;
+      updateControls();
+    }
   });
 
-  // Resume an existing session
-  if (token) refresh().then(() => view('dash')).catch(() => view('login')); else view('login');
+  $('addCat').addEventListener('click', () => {
+    $('categoryName').value = '';
+    $('categoryDialogError').textContent = '';
+    $('categoryDialog').showModal();
+  });
+  $('categoryCancel').addEventListener('click', () => $('categoryDialog').close());
+  $('categoryDialog').addEventListener('cancel', event => {
+    if (categorySaving) event.preventDefault();
+  });
+  $('categoryForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (categorySaving) return;
+    categorySaving = true;
+    $('categorySave').disabled = true;
+    $('categoryCancel').disabled = true;
+    const name = $('categoryName').value.trim();
+    try {
+      if (!name) throw new Error('Enter a category name.');
+      const { slug } = await api('/api/admin/categories', 'POST', { name });
+      if (!data.categories.some(category => category.slug === slug)) data.categories.push({ slug, name });
+      renderCategories(slug);
+      setError('category', '');
+      renderPreview();
+      updateControls();
+      $('categoryDialog').close();
+      $('category').focus();
+    } catch (error) {
+      $('categoryDialogError').textContent = error.message;
+      $('categoryName').focus();
+    } finally {
+      categorySaving = false;
+      $('categorySave').disabled = false;
+      $('categoryCancel').disabled = false;
+    }
+  });
+
+  function validate(article) {
+    const messages = {
+      title: article.title.trim() ? '' : 'Enter a title.',
+      cover: article.cover.trim() && !coverPattern.test(article.cover.trim()) ? 'Enter an HTTPS image URL or upload a file.' : '',
+      category: article.category ? '' : 'Choose or add a category.',
+      slug: /^[a-z0-9]+(-[a-z0-9]+)*$/.test(article.slug) ? '' : 'Use lowercase letters, numbers and single hyphens.',
+      publishedAt: $('publishedAt').validity.valid ? '' : 'Enter a valid publication date.'
+    };
+    for (const id of errorFields) setError(id, messages[id]);
+    const first = errorFields.find(id => messages[id]);
+    if (first) $(first).focus();
+    return !first;
+  }
+
+  function showSaveError(error) {
+    const targets = [
+      [/title/i, 'title'], [/slug/i, 'slug'], [/category/i, 'category'],
+      [/cover|image/i, 'cover'], [/date/i, 'publishedAt']
+    ];
+    const match = targets.find(([pattern]) => pattern.test(error.message));
+    if (match && !$(match[1]).readOnly) {
+      setError(match[1], error.message);
+      $(match[1]).focus();
+    } else {
+      $('formError').textContent = error.message;
+      $('formError').focus();
+    }
+  }
+
+  $('form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (uploading || uploadFailed || saving) return;
+    const article = formData();
+    if (!validate(article)) return;
+    saving = true;
+    updateControls();
+    let error;
+    try {
+      const endpoint = editing ? '/api/admin/articles/' + encodeURIComponent(editing) : '/api/admin/articles';
+      const result = await api(endpoint, editing ? 'PUT' : 'POST', article);
+      if (result.today) data.today = result.today;
+      data.articles = data.articles.filter(a => a.slug !== editing).concat(result.article);
+      baseline = JSON.stringify(formData());
+      const status = articleStatus(result.article);
+      renderList(status === 'Scheduled' ? publicationText(result.article) + '.' :
+        status === 'Published' ? 'Article published.' : 'Draft saved.');
+      view('dash', 'listTitle');
+    } catch (failure) {
+      error = failure;
+    } finally {
+      saving = false;
+      updateControls();
+    }
+    if (error && viewName === 'editor') showSaveError(error);
+  });
+
+  $('delBtn').addEventListener('click', async () => {
+    const article = data.articles.find(a => a.slug === editing);
+    if (!article || saving || uploading || !confirm('Permanently delete “' + article.title + '”?')) return;
+    saving = true;
+    updateControls();
+    let error;
+    try {
+      await api('/api/admin/articles/' + encodeURIComponent(editing), 'DELETE');
+      data.articles = data.articles.filter(a => a.slug !== editing);
+      renderList('Article deleted.');
+      view('dash', 'listTitle');
+    } catch (failure) {
+      error = failure;
+    } finally {
+      saving = false;
+      updateControls();
+    }
+    if (error && viewName === 'editor') showSaveError(error);
+  });
+
+  view('login');
+  if (token) {
+    $('signIn').disabled = true;
+    api('/api/admin/news').then(result => {
+      data = result;
+      finishSignIn();
+    }).catch(error => {
+      $('loginError').textContent = error.message;
+    }).finally(() => {
+      $('signIn').disabled = false;
+    });
+  }
 })();
 </script>
 </body>

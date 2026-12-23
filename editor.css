@@ -1,0 +1,136 @@
+.news-editor [hidden] { display: none !important; }
+.news-editor { color: var(--ink, #242424); }
+.editor-header { border-bottom: 1px solid var(--line, #d5d5d5); }
+.editor-header-inner,
+.editor-header nav,
+.editor-heading,
+.editor-actions,
+.editor-field-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+.editor-header-inner, .editor-heading, .editor-field-heading { justify-content: space-between; }
+.editor-header-inner { padding-block: .8rem; }
+.editor-header nav a, .editor-field-heading a { padding-block: .45rem; }
+.editor-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  color: var(--blue, #0065c7);
+  font-family: var(--display, inherit);
+  font-weight: 800;
+  text-decoration: none;
+}
+.editor-brand img { flex: none; object-fit: contain; }
+.editor-main { padding-block: clamp(1.75rem, 5vw, 4rem); }
+.editor-main h1 { font-size: clamp(1.75rem, 5vw, 3rem); line-height: 1.1; }
+.editor-heading { margin-block-end: 1.5rem; }
+.editor-heading h1 { margin: 0; }
+.editor-login { max-width: 25rem; margin: clamp(1rem, 4vw, 3rem) auto 0; }
+.editor-login h1 + p { margin: .5rem 0 1.75rem; color: var(--muted); }
+.editor-login .button { margin-block-start: 1rem; }
+.editor-login #loginNote { margin-block: .75rem; }
+
+.news-editor fieldset {
+  display: grid;
+  min-inline-size: 0;
+  border: 1px solid var(--line, #d5d5d5);
+  margin: 0;
+  padding: clamp(.85rem, 3vw, 1.5rem);
+  gap: 1.15rem;
+}
+.news-editor legend, .editor-preview h2, .editor-danger h2 {
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+.news-editor legend { padding-inline: .35rem; }
+#editor { max-width: 58rem; margin-inline: auto; }
+#editor form,
+.editor-field {
+  display: grid;
+  gap: .35rem;
+  min-inline-size: 0;
+}
+#editor form { gap: 1.5rem; }
+.news-editor label { font-weight: 700; }
+.editor-field input,
+.editor-field textarea,
+.editor-field select {
+  appearance: auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 1px solid var(--line, #909090);
+  border-radius: .3rem;
+  background: #fff;
+  color: inherit;
+  padding: .55rem .7rem;
+  font: inherit;
+}
+.editor-field input:read-only:not([type="file"]) { background: var(--pale, #f5f5f5); }
+.editor-field input[type="file"] { padding-inline: .45rem; }
+.editor-field textarea { resize: vertical; }
+.editor-field [aria-invalid="true"] { border-color: #a12134; }
+.editor-field-heading select { flex: 1 1 11rem; width: auto; }
+.editor-check { display: flex; align-items: center; gap: .65rem; width: fit-content; min-height: 2.75rem; }
+.editor-check input { width: 1.1rem; height: 1.1rem; accent-color: var(--blue, #0065c7); }
+.editor-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.editor-hint, .editor-error, .editor-row-meta { margin: 0; font-size: .9rem; }
+.editor-hint { color: var(--muted, #545454); }
+.editor-error { color: #962034; font-weight: 600; }
+.editor-hint:not(:empty), .editor-error:not(:empty) { margin-block: .1rem; }
+#dirty:not(:empty) { margin-block-end: 1rem; color: #684500; }
+.news-editor .button { white-space: normal; }
+.news-editor button:disabled { opacity: .65; cursor: wait; }
+
+.editor-rows { list-style: none; margin: 0; padding: 0; }
+.editor-rows > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .85rem;
+  border-top: 1px solid var(--line, #d5d5d5);
+  padding-block: 1rem;
+  overflow-wrap: anywhere;
+}
+.editor-rows > li > div { min-width: 0; }
+.editor-rows > li:last-child { border-bottom: 1px solid var(--line, #d5d5d5); }
+.editor-rows h2 { margin: 0 0 .35rem; font-size: clamp(1.03rem, 3vw, 1.2rem); }
+.editor-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .65rem; }
+.editor-state { background: #efefef; color: #333333; padding: .12rem .45rem; border-radius: .2rem; }
+.editor-state.scheduled { background: #fff0cd; color: #634200; }
+.editor-state.published { background: #e4f2eb; color: #20503a; }
+
+.editor-preview { border: 1px solid var(--line, #d5d5d5); padding: clamp(.85rem, 3vw, 1.5rem); }
+.editor-preview > .editor-field-heading { border-bottom: 1px solid var(--line, #d5d5d5); margin-block-end: 1rem; }
+.editor-preview > .editor-field-heading h2 { margin: 0; }
+.editor-preview details { margin-block-start: 1rem; border-top: 1px solid var(--line, #d5d5d5); padding-block-start: .75rem; }
+.editor-preview summary { cursor: pointer; font-weight: 700; padding-block: .4rem; }
+.editor-preview article { overflow-wrap: anywhere; }
+.editor-preview #preview .article { width: auto; margin: 0; padding: .75rem 0; }
+.editor-preview #preview h3 { margin-block: .3rem .5rem; color: var(--blue, #0065c7); font-size: clamp(1.35rem, 4vw, 2.35rem); line-height: 1.15; }
+.editor-preview-category { color: var(--blue, #0065c7); font-weight: 700; }
+.editor-preview #preview figure, .editor-crop { margin: .75rem 0; }
+.editor-preview #preview figure img { display: block; max-width: 100%; height: auto; }
+.editor-preview figcaption, .editor-crop figcaption { margin-block-start: .3rem; }
+#cardPreview { max-width: 23rem; margin-block-start: .75rem; }
+#cardPreview .card:hover { transform: none; box-shadow: none; }
+.editor-crop { max-width: 23rem; }
+.editor-crop img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+
+.editor-danger { border-top: 1px solid var(--line, #d5d5d5); margin-block-top: 2.5rem; padding-block: 1.25rem; }
+.editor-danger p { margin-block: .5rem .85rem; }
+.editor-danger .button { color: #962034; border-color: #962034; }
+.editor-danger .button:hover { background: #962034; color: white; }
+
+#categoryDialog { width: min(calc(100% - 2rem), 25rem); max-height: calc(100% - 2rem); padding: 1.25rem; border: 1px solid var(--line, #d5d5d5); }
+#categoryDialog::backdrop { background: rgb(13 32 55 / .56); }
+#categoryDialog form { display: grid; gap: 1rem; }
+#categoryDialog h2 { margin: 0; font-size: 1.3rem; }
+
+@media (max-width: 36rem) {
+  .editor-pair { grid-template-columns: minmax(0, 1fr); }
+  .editor-rows > li { align-items: flex-start; }
+}
