@@ -1,0 +1,14 @@
+{
+  "name": "midsa",
+  "private": true,
+  "scripts": {
+    "fonts": "node tools/fonts.cjs",
+    "test": "node tools/check.cjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource-variable/montserrat": "5.3.1",
+    "playwright": "1.66.1",
+    "sharp": "0.35.6"
+  }
+}
