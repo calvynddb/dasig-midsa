@@ -31,7 +31,7 @@ The server does not load a `.env` file. Keep credentials out of Git. No Python p
 
 ## Issue 0 design implementation
 
-This pass applies the [enhancement plan](docs/MIDSA-DESIGN-REVIEW.md) to the existing pages. [Issue 0 (GitHub #14)](https://github.com/calvynddb/dasig-midsa/issues/14) tracks the release checklist. [Issues #1–13](https://github.com/calvynddb/dasig-midsa/issues) cover the remaining work.
+This pass applies the [enhancement plan](docs/MIDSA-DESIGN-REVIEW.md) to the existing pages. [Issue 0 (GitHub #14)](https://github.com/calvynddb/dasig-midsa/issues/14) is complete. Work through [issues #1–13](https://github.com/calvynddb/dasig-midsa/issues) in order, verifying each before closure. [Issue #13](https://github.com/calvynddb/dasig-midsa/issues/13) tracks release approval.
 
 | Area | What changed |
 | --- | --- |
@@ -81,7 +81,7 @@ node tools/branding.cjs "path/to/00 Branding"
 - Same-page links scroll smoothly. Supported browsers crossfade and move the page content slightly on same-origin navigation, keeping the shared header steady. When the article cover is ready at first render, supported browsers animate the selected news image into its new position. A late cover falls back to the page transition without blocking navigation. Other browsers use standard links. Reduced motion disables the flips, lifts, smooth scrolling and page transitions.
 - Design references include [Wide’s editorial grid](https://tympanus.net/codrops/2026/09/28/wide-template/), [Aceternity’s cell timing](https://ui.aceternity.com/components/background-ripple-effect), [Rest of World’s use of cobalt](https://restofworld.org/inside/design-color-refresh/) and [Studio & Marie](https://www.studioandmarie.com/). The review led to a clearer type hierarchy, higher contrast for story dates and the removal of decorative archive numbers.
 - The implementation uses [CSS 3D transforms](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/transform-style) and [native cross-document transitions](https://developer.chrome.com/docs/web-platform/view-transitions/cross-document). No frontend framework or animation package is required.
-- Confirm the general mailbox `midsa@g.msuiit.edu.ph`, partnership address `midsapartnerships@gmail.com`, program descriptions and logo usage with MIDSA before release.
+- The approved contacts are `midsa@g.msuiit.edu.ph` for general inquiries and `midsapartnerships@gmail.com` for partnerships. Confirm program descriptions and logo usage with MIDSA before release.
 
 ### Preview the sample articles
 

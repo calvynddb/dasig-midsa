@@ -4,7 +4,7 @@
 
 ## Issue 0
 
-[Issue 0 (GitHub #14)](https://github.com/calvynddb/dasig-midsa/issues/14) owns this full review and enhancement plan. Its outcome is a recognizable MIDSA news and services portal with a separate, accountable officer workspace. The historical findings below describe the baseline commit. Use the issue checkboxes and dated test evidence to judge the current build.
+[Issue 0 (GitHub #14)](https://github.com/calvynddb/dasig-midsa/issues/14) covered the completed review, enhancement plan and initial redesign. Each implementation issue has its own acceptance criteria. The historical findings below describe the baseline commit. Use the issue checkboxes and dated test evidence to judge the current build.
 
 ### Local design verification
 
@@ -31,7 +31,7 @@ On 23 December 2026 the local working tree based on `f62c2af` applied the visual
 | Support and privacy (§§3–4) | [11](https://github.com/calvynddb/dasig-midsa/issues/11), [12](https://github.com/calvynddb/dasig-midsa/issues/12) | Follow a cited answer to its source. Send a personal question to a human, verify isolation and repeat with the assistant unavailable. |
 | Integrated release (§§5–7) | [13](https://github.com/calvynddb/dasig-midsa/issues/13) | Run the full matrix, compare captures, test recovery and hand off to another officer. Keep publication separate. |
 
-**Closure rule.** All thirteen issues count. Record partial work separately from verified results. An unavailable asset, untested browser, pending approval or failed check stays open with a next action. The [parent checklist](https://github.com/calvynddb/dasig-midsa/issues/14) governs completion. Section 6 lists optional tools, while section 7 lists decisions requiring MIDSA input.
+**Delivery order.** Work through #1 to #13 in numerical order. Verify each issue before closing it. Record partial work and outstanding checks against that issue. [Issue #13](https://github.com/calvynddb/dasig-midsa/issues/13) tracks integrated verification, handover and release approval. Section 6 lists optional tools, while section 7 lists decisions requiring MIDSA input.
 
 ## Decision for the next revision
 
