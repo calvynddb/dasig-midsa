@@ -41,7 +41,7 @@ def feed(editor=False):
     return data
 
 
-def clean(data, old=None):
+def clean(data, old=None, *, categories=None, covers=None):
     fields = {}
     for key, limit in LIMITS.items():
         value = str(data.get(key, ""))[:limit]
@@ -54,14 +54,22 @@ def clean(data, old=None):
         raise ValueError("Slug can use lowercase letters, numbers and hyphens only.")
     if old and slug != old:
         raise ValueError("Existing story addresses cannot change.")
-    category = Category.objects.filter(slug=data.get("category")).first()
+    key = data.get("category")
+    if not isinstance(key, str):
+        raise ValueError("Choose a category.")
+    category = categories.get(key) if categories is not None else Category.objects.filter(slug=key).first()
     if not category:
         raise ValueError("Choose a category.")
     url = str(data.get("cover") or "").strip()
     cover = None
     if match := LOCAL.fullmatch(url):
-        cover = MediaAsset.objects.filter(file="covers/" + match[1]).first()
-        if not cover or not cover.file.storage.exists(cover.file.name):
+        if covers is None:
+            cover = MediaAsset.objects.filter(file="covers/" + match[1]).first()
+            if cover and not cover.file.storage.exists(cover.file.name):
+                raise ValueError("Cover image is missing.")
+        else:
+            cover = covers.get(match[1])
+        if not cover:
             raise ValueError("Cover image is missing.")
         url = ""
     elif url:
