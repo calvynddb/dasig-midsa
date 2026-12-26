@@ -1,15 +1,16 @@
 """Compatibility API for the existing token-authenticated JavaScript editor."""
 import json
 import re
-import secrets
-from pathlib import Path
+from urllib.parse import unquote
 
 from django.core.exceptions import RequestDataTooBig
+from django.db import DatabaseError
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 
-from . import accounts, news
+from . import accounts, media, news
+from .models import Article, Category
 
 
 def payload(request):
@@ -26,11 +27,7 @@ def payload(request):
 def api(request, endpoint):
     try:
         if request.method == "GET" and endpoint == "news":
-            with news.lock:
-                data = news.load()
-            items = [{k: v for k, v in a.items() if k != "status"}
-                     for a in data["articles"] if news.live(a)]
-            return JsonResponse({"categories": data["categories"], "articles": items})
+            return JsonResponse(news.feed())
         if request.method == "POST" and endpoint == "login":
             return accounts.login(payload(request))
         if endpoint.startswith("admin/"):
@@ -42,53 +39,34 @@ def api(request, endpoint):
         return JsonResponse({"error": "Request too large."}, status=413)
     except ValueError as error:
         return JsonResponse({"error": str(error)}, status=400)
-    except OSError:
+    except Article.DoesNotExist:
+        return JsonResponse({"error": "Article not found."}, status=404)
+    except (OSError, DatabaseError):
         return JsonResponse({"error": "Storage unavailable."}, status=503)
 
 
 def manage(request, route):
     method = request.method
     if route == "upload" and method == "POST":
-        raw = request.body
-        ext = next((ext for sig, ext in news.SIGS.items() if raw.startswith(sig)), None)
-        if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
-            ext = "webp"
-        if not ext:
-            raise ValueError("Use a JPG, PNG, GIF or WebP image.")
-        path = Path(news.UP) / (secrets.token_hex(8) + "." + ext)
-        path.parent.mkdir(exist_ok=True)
-        path.write_bytes(raw)
-        return JsonResponse({"url": "/uploads/" + path.name})
-
-    with news.lock:
-        data = news.load()
-        if route == "news" and method == "GET":
-            return JsonResponse({**data, "today": news.today()})
-        if route == "categories" and method == "POST":
-            name = str(payload(request).get("name", "")).strip()[:40]
-            slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-            if not slug:
-                raise ValueError("Category name is required.")
-            if not any(c["slug"] == slug for c in data["categories"]):
-                data["categories"].append({"slug": slug, "name": name})
-                news.save(data)
-            return JsonResponse({"slug": slug})
-        items = data["articles"]
-        if route == "articles" and method == "POST":
-            item = news.clean(payload(request), data)
-            items.append(item)
-        elif re.fullmatch(r"articles/[a-z0-9-]+", route) and method in ("PUT", "DELETE"):
-            slug = route.split("/")[1]
-            index = next((i for i, a in enumerate(items) if a["slug"] == slug), None)
-            if index is None:
-                return JsonResponse({"error": "Article not found."}, status=404)
-            if method == "DELETE":
-                items.pop(index)
-                news.save(data)
-                return JsonResponse({"ok": True})
-            item = news.clean(payload(request), data, slug)
-            items[index] = item
-        else:
-            return JsonResponse({"error": "Not found."}, status=404)
-        news.save(data)
-        return JsonResponse({"article": item, "today": news.today()})
+        asset = media.store(request.body, unquote(request.headers.get("X-File-Name", "")))
+        return JsonResponse({"url": "/uploads/" + asset.file.name.split("/")[-1]})
+    if route == "news" and method == "GET":
+        return JsonResponse(news.feed(editor=True))
+    if route == "categories" and method == "POST":
+        name = str(payload(request).get("name", "")).strip()[:40]
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+        if not slug:
+            raise ValueError("Category name is required.")
+        Category.objects.get_or_create(slug=slug, defaults={"name": name})
+        return JsonResponse({"slug": slug})
+    if route == "articles" and method == "POST":
+        item = news.save(payload(request))
+    elif re.fullmatch(r"articles/[a-z0-9-]+", route) and method in ("PUT", "DELETE"):
+        slug = route.split("/")[1]
+        if method == "DELETE":
+            Article.objects.get(slug=slug).delete()
+            return JsonResponse({"ok": True})
+        item = news.save(payload(request), slug)
+    else:
+        return JsonResponse({"error": "Not found."}, status=404)
+    return JsonResponse({"article": item, "today": news.today()})
