@@ -10,6 +10,30 @@ from portal import media, news
 from portal.models import Article, Category, MediaAsset
 
 
+SYSTEM_FILES = {"desktop.ini", "thumbs.db", ".ds_store"}
+
+
+def upload_files(folder, referenced, skipped, errors):
+    if folder.is_symlink() or folder.is_junction():
+        errors.append("The uploads directory must not be a link or junction.")
+        return
+    if not folder.exists():
+        return
+    for path in sorted(folder.iterdir()):
+        name = path.name
+        if path.is_symlink() or path.is_junction() or not path.is_file():
+            errors.append(f"Unexpected directory, link or special file: {name}")
+        elif name.casefold() in SYSTEM_FILES:
+            if name.casefold() in referenced:
+                errors.append(f"System file referenced as a cover: {name}")
+            else:
+                skipped.append(name)
+        elif news.LOCAL.fullmatch("/uploads/" + name):
+            yield path
+        else:
+            errors.append(f"Unexpected upload: {name}")
+
+
 class Command(BaseCommand):
     help = "Import legacy news and covers while the server is stopped."
 
@@ -32,9 +56,15 @@ class Command(BaseCommand):
                         raise CommandError(f"Category conflict: {slug}")
                     self.count(added)
 
-                for path in sorted((source / "uploads").glob("*")):
-                    if not news.LOCAL.fullmatch("/uploads/" + path.name) or path.is_symlink() or not path.is_file():
-                        raise CommandError(f"Invalid upload: {path.name}")
+                referenced = {str(item.get("cover", "")).strip().removeprefix("/uploads/").casefold()
+                              for item in data["articles"]}
+                skipped, errors = [], []
+                paths = list(upload_files(source / "uploads", referenced, skipped, errors))
+                for name in skipped:
+                    self.stdout.write(f"Skipped system file: {name}")
+                if errors:
+                    raise CommandError("; ".join(errors))
+                for path in paths:
                     with path.open("rb") as stream:
                         raw = stream.read(settings.DATA_UPLOAD_MAX_MEMORY_SIZE + 1)
                     ext, _, digest = media.inspect_image(raw)
