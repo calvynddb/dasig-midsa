@@ -12,6 +12,7 @@ Use Python 3.12 from the repository root. On Windows with PowerShell, run
 python -m venv .venv
 $env:PYTHON = (Resolve-Path .venv\Scripts\python.exe).Path
 & $env:PYTHON -m pip install -r requirements.txt
+& $env:PYTHON manage.py migrate
 & $env:PYTHON -B server.py
 ~~~
 
@@ -21,6 +22,7 @@ On macOS or Linux, run
 python3 -m venv .venv
 export PYTHON="$PWD/.venv/bin/python"
 "$PYTHON" -m pip install -r requirements.txt
+"$PYTHON" manage.py migrate
 "$PYTHON" -B server.py
 ~~~
 
@@ -31,7 +33,7 @@ Open [the site](http://127.0.0.1:8000/) or [the editor](http://127.0.0.1:8000/ad
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
 | `MIDSA_SECRET_KEY` | Random per process | Django signing secret. Supply through the environment for persistent sessions. |
-| `MIDSA_DATA_DIR` | `var/` | Private Django database directory. Keep outside asset directories. |
+| `MIDSA_DATA_DIR` | `var/` | Private SQLite and cover directory. Keep outside asset directories. |
 | `HOST` | `127.0.0.1` | Listen on this computer only |
 | `PORT` | `8000` | HTTP port |
 | `MIDSA_ADMIN_PASSWORD` | Random on each start | Shared editor password. Supply through the process environment if needed. |
@@ -98,7 +100,7 @@ node tools/branding.cjs "path/to/00 Branding"
 
 - Direct file previews use the samples. On `localhost`, `127.0.0.1` and IPv6 loopback, samples appear only when the public API returns an empty list. Open [the empty archive](http://127.0.0.1:8000/news.html?empty) to bypass them for that page.
 - Once a story is public, reload to see only published content. If the last story leaves the feed, samples return locally. Other hosts show the real empty state. A failed request shows a retry action.
-- Samples never enter `news.json`, the editor, uploads or the public API. Editing the samples in the JavaScript file changes the preview only.
+- Samples never enter SQLite, the editor, uploads or the public API. Editing the samples in the JavaScript file changes the preview only.
 
 ## Publish a story
 
@@ -135,13 +137,42 @@ On macOS or Linux use `PLAYWRIGHT_BROWSERS_PATH=0 ./node_modules/.bin/playwright
 | `PUT /api/admin/articles/<slug>` | Editor | Update the story at its existing address |
 | `DELETE /api/admin/articles/<slug>` | Editor | Permanently remove a story |
 | `POST /api/admin/categories` | Editor | Add a category |
-| `POST /api/admin/upload` | Editor | Store an image and return its public URL |
+| `POST /api/admin/upload` | Editor | Store an image and return its access-controlled URL |
 
 The editor sends `X-Admin-Token` after login. Every password holder has full editor access. Tokens live in server memory for eight hours. Signing out clears the browser token. Restarting the server invalidates all sessions. There is no revision history or individual access control. The archive loads all public stories at once, without pagination.
 
-**Uploads are public by URL, including images attached to drafts.** Never upload confidential material. Deleting an article leaves its file on disk. Keep the development server on loopback. Public hosting needs HTTPS, access controls, backup and release review.
+### Storage and cover access
 
-**Backup and restore.** Stop the server. Copy `news.json` and `uploads/` together to private storage. Restore both together with the server stopped. Restart and check a known story, a draft and an uploaded image. Git ignores these runtime files, local tools, environment files and private QA inputs.
+Run `python manage.py migrate` before first use and after schema changes. Use the project virtual environment for all commands below. In PowerShell, substitute `& $env:PYTHON` for `python` if the environment is inactive.
+
+Django stores articles and categories in `var/portal.sqlite3` and uploads in `var/media/covers/`. Keep the whole data directory private. Only Django should serve `/uploads/`. A visitor can fetch a cover when at least one published story using it has reached its publication date in Manila. Editors can preview private uploads with their token. External HTTPS images remain under the host's access rules.
+
+Uploads accept JPEG, PNG, GIF and WebP files up to 5,000,000 bytes, 25 million pixels per frame and 100 million pixels in total. Deleting an article preserves its image for other stories. With the server stopped, review unattached files older than 24 hours using `python manage.py cleanup_media --dry-run`. Run `python manage.py cleanup_media --apply` to remove them. This includes unsaved uploads. Retry failed deletions after correcting file permissions.
+
+### Import existing stories
+
+Stop the server and keep a private copy of the original `news.json` and `uploads/`. After running migrations, run these commands in the project root. Skip this step on a new installation.
+
+~~~sh
+python manage.py import_news --dry-run
+python manage.py import_news
+~~~
+
+Use `--source DIRECTORY` when the two inputs live elsewhere. The dry run rolls back database changes and removes temporary uploads. Identical entries are skipped. Resolve any reported conflicts or invalid files before retrying. Check a published story, a draft and a scheduled cover. Retain the originals until you have tested recovery.
+
+### Backup and restore
+
+Stop the server and other writers. Use a private backup location outside the project and data directory.
+
+~~~powershell
+python manage.py backup_portal --output ../midsa-backups
+$backup = (Get-ChildItem ../midsa-backups -Directory -Filter midsa-backup-* | Sort-Object Name -Descending | Select-Object -First 1).FullName
+python manage.py restore_portal $backup --verify-only
+~~~
+
+Confirm that `$backup` is the intended snapshot. Use only trusted backups from the same migration version. Verification checks database integrity, file sizes and checksums. Store backups with restricted access because they include drafts.
+
+Run `python manage.py restore_portal $backup` for an empty installation. Add `--replace` to replace existing data. The command verifies a staged copy and prints the previous directory location for rollback. Restart the server and verify a known published story, a draft and an image. To roll back, stop the server, move the restored directory aside and rename the previous directory to the original data directory name.
 
 ## Troubleshooting
 
