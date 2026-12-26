@@ -97,7 +97,7 @@
         <legend>Cover image</legend>
         <div class="editor-field">
           <label for="cover">Image URL</label>
-          <p class="editor-hint" id="coverHint">Paste an HTTPS image URL or choose a file below.</p>
+          <p class="editor-hint" id="coverHint">Paste an HTTPS image URL or choose a file below. Anyone with an external image link may see the image, even while the article is a draft.</p>
           <input id="cover" type="text" inputmode="url" aria-describedby="coverHint coverError">
           <p class="editor-error" id="coverError"></p>
         </div>
@@ -252,12 +252,14 @@
   }
 
   function clearSession() {
+    releaseCover();
     token = null;
     sessionStorage.removeItem('midsa_token');
   }
 
   async function api(path, method = 'GET', body) {
     const headers = { 'X-Admin-Token': token || '' };
+    if (body instanceof File) headers['X-File-Name'] = encodeURIComponent(body.name);
     if (body && !(body instanceof File)) {
       headers['Content-Type'] = 'application/json';
       body = JSON.stringify(body);
@@ -319,7 +321,7 @@
     const date = a.publishedAt ? `<time datetime="${esc(a.publishedAt)}">${esc(fmtDate(a.publishedAt))}</time>` : '';
     const byline = a.author.trim() ? `<span>By ${esc(a.author)}</span>` : '';
     const image = coverPattern.test(a.cover.trim()) && !$('coverCrop').hidden
-      ? `<img class="cover" src="${esc(a.cover.trim())}" alt="${esc(a.alt)}">` : '';
+      ? `<img class="cover" src="${esc(previewURL)}" alt="${esc(a.alt)}">` : '';
     const caption = [a.caption, a.credit].filter(value => value.trim()).map(esc).join(' — ');
     $('preview').innerHTML = `<article class="article">
       ${category ? `<p class="editor-preview-category">${category}</p>` : ''}
@@ -330,7 +332,7 @@
       <div class="prose">${renderBody(a.body)}</div>
     </article>`;
     const article = { ...a, title: a.title.trim() || 'Untitled article',
-      publishedAt: a.publishedAt || today(), cover: image ? a.cover.trim() : '' };
+      publishedAt: a.publishedAt || today(), cover: image ? previewURL : '' };
     const categoryNames = Object.fromEntries(data.categories.map(c => [c.slug, c.name]));
     const card = document.createElement('template');
     card.innerHTML = cardHTML(article, categoryNames);
@@ -350,7 +352,16 @@
     if ($('dateStatus').textContent !== status) $('dateStatus').textContent = status;
   }
 
-  function renderCover() {
+  let previewURL = '';
+  function releaseCover() {
+    if (previewURL.startsWith('blob:')) URL.revokeObjectURL(previewURL);
+    previewURL = '';
+    $('thumb').replaceChildren();
+    $('coverCrop').hidden = true;
+  }
+
+  async function renderCover() {
+    releaseCover();
     const url = $('cover').value.trim();
     const container = $('thumb');
     $('coverCrop').hidden = true;
@@ -370,7 +381,23 @@
       setError('cover', 'The cover preview could not load. Check the URL or use another image.');
     }, { once: true });
     container.append(image);
-    image.src = url;
+    if (url.startsWith('/uploads/')) {
+      try {
+        const response = await fetch(url, {
+          headers: { 'X-Admin-Token': token }, redirect: 'error'
+        });
+        if (!response.ok) throw new Error();
+        const blob = await response.blob();
+        if (!container.contains(image)) return;
+        previewURL = URL.createObjectURL(blob);
+      } catch {
+        if (container.contains(image)) setError('cover', 'The cover preview could not load.');
+        return;
+      }
+    } else {
+      previewURL = url;
+    }
+    image.src = previewURL;
   }
 
   function setError(id, message) {
@@ -441,7 +468,7 @@
     renderList();
     if (returning) {
       renderCategories($('category').value);
-      renderPreview();
+      renderCover();
     }
     view(returning ? 'editor' : 'dash', returning ? 'title' : 'listTitle');
   }
