@@ -1,5 +1,5 @@
 // Isolated end-to-end checks. Never start a writer against the working data directory.
-process.env.PLAYWRIGHT_BROWSERS_PATH = '0';
+process.env.PLAYWRIGHT_BROWSERS_PATH ||= '0';
 const {chromium, firefox, webkit} = require('playwright');
 const {spawn} = require('node:child_process');
 const {once} = require('node:events');
@@ -233,6 +233,8 @@ async function run(browser, base, capture) {
   await page.selectOption('#category','events');
   await page.setInputFiles('#file','assets/logo.png');
   await page.waitForFunction(()=>document.querySelector('#cover').value.startsWith('/uploads/'));
+  await page.locator('#coverCrop').waitFor();
+  assert.equal((await page.request.get(await page.inputValue('#cover'))).status(),404);
   await page.fill('#alt','Test mark');
   await page.fill('#caption','Caption');
   await page.fill('#credit','Fixture');
@@ -247,6 +249,8 @@ async function run(browser, base, capture) {
   const headers = {'X-Admin-Token':await page.evaluate(()=>sessionStorage.getItem('midsa_token'))};
   const admin = await (await page.request.get('/api/admin/news',{headers})).json();
   const article = admin.articles[0];
+  assert.equal((await page.request.get(article.cover)).status(),404);
+  assert.equal((await page.request.get(article.cover,{headers})).status(),200);
   assert.equal(article.caption,'Caption');
   assert.equal(article.slug,'synthetic-bulletin');
   const edit = '/api/admin/articles/'+article.slug;
@@ -254,6 +258,7 @@ async function run(browser, base, capture) {
   assert.equal((await page.request.put(edit,{headers,data:{...article,publishedAt:'2026-02-31'}})).status(),400);
   assert.ok((await page.request.put(edit,{headers,data:{...article,publishedAt:admin.today}})).ok());
   assert.equal((await feed()).length,1);
+  assert.equal((await page.request.get(article.cover)).status(),200);
   await page.goto('/news.html?category=retired');
   assert.equal(await page.locator('.demo').count(),0);
   await page.getByText(/That category is unavailable/).waitFor();
@@ -285,6 +290,7 @@ async function run(browser, base, capture) {
   }
   assert.ok((await page.request.delete(edit,{headers})).ok());
   assert.equal((await feed()).length,0);
+  assert.equal((await page.request.head(article.cover)).status(),404);
   const fixtures = [1,2,3,4].map(i => ({...article,slug:'item-'+i,title:'Item '+i,
     publishedAt:'2020-01-0'+i,featured:i===1,cover:i%2 ? article.cover : ''}));
   for (const data of fixtures) {
@@ -314,12 +320,15 @@ async function main() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(),'midsa-test-'));
   let server;
   try {
-    for(const file of fs.readdirSync('.').filter(n => /\.(html|css|js)$/.test(n)||n==='server.py'||n==='assets'||n==='portal')) {
+    for(const file of fs.readdirSync('.').filter(n => /\.(html|css|js)$/.test(n)||n==='manage.py'||n==='server.py'||n==='assets'||n==='portal')) {
       fs.cpSync(file,path.join(tmp,file),{recursive:true});
     }
+    const env = {...process.env,MIDSA_ADMIN_PASSWORD:password,MIDSA_DATA_DIR:path.join(tmp,'var')};
+    require('node:child_process').execFileSync(process.env.PYTHON || 'python',
+      ['-B','manage.py','migrate','--noinput'],{cwd:tmp,env});
     const launch = 'import server,sys,threading; http=server.make_server("127.0.0.1",0); threading.Thread(target=http.serve_forever,daemon=True).start(); print(http.server_port,flush=True); sys.stdin.read(); http.shutdown(); http.server_close()';
     server = spawn(process.env.PYTHON || 'python',['-B','-c',launch],
-      {cwd:tmp, env:{...process.env,MIDSA_ADMIN_PASSWORD:password,MIDSA_DATA_DIR:path.join(tmp,'var')},stdio:['pipe','pipe','ignore']});
+      {cwd:tmp, env,stdio:['pipe','pipe','ignore']});
     const port = await new Promise((resolve,reject) => {
       server.once('error',reject);
       server.once('exit',code => reject(new Error('Test server exited before startup with code '+code)));
