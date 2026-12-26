@@ -4,11 +4,10 @@ from datetime import date
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
-from django.core.validators import URLValidator
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from .models import Article, Category, MediaAsset
+from .models import Article, Category, MediaAsset, validate_external_cover
 
 SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 LOCAL = re.compile(r"/uploads/([\w-]+\.(?:png|jpg|jpeg|gif|webp))")
@@ -67,7 +66,7 @@ def clean(data, old=None):
         url = ""
     elif url:
         try:
-            URLValidator(schemes=["https"])(url)
+            validate_external_cover(url)
         except ValidationError:
             raise ValueError("Cover must be an uploaded image or an https:// link.") from None
     pub = str(data.get("publishedAt") or today())
