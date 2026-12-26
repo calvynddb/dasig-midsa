@@ -15,7 +15,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from . import accounts, media, news
-from .models import Article, MediaAsset
+from .models import Article, Category, MediaAsset
 
 
 class Routes(TestCase):
@@ -116,6 +116,98 @@ class Storage(TestCase):
         self.assertTrue(Path(self.asset.file.path).exists())
 
 
+class LegacyImport(TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.media = self.root / "private"
+        self.enterContext(override_settings(MEDIA_ROOT=self.media))
+        self.uploads = self.root / "uploads"
+        self.uploads.mkdir()
+        self.image = (settings.BASE_DIR / "assets/logo.png").read_bytes()
+        (self.uploads / "test.png").write_bytes(self.image)
+        self.story = dict(title="Test", slug="test", category="campus", status="draft",
+                          publishedAt="2025-01-01", cover="/uploads/test.png")
+        self.data = dict(categories=[dict(slug="campus", name="Campus")], articles=[self.story])
+
+    def load_news(self, dry=False):
+        (self.root / "news.json").write_text(json.dumps(self.data))
+        output = StringIO()
+        call_command("import_news", source=self.root, dry_run=dry, stdout=output)
+        return output.getvalue()
+
+    def test_metadata_and_unattached_upload(self):
+        for name in ("Desktop.INI", "THUMBS.db", ".DS_Store"):
+            (self.uploads / name).touch()
+        (self.uploads / "unused.png").write_bytes(self.image)
+        report = self.load_news(dry=True)
+        self.assertIn("3 system files skipped", report)
+        self.assertIn("1 unattached", report)
+        self.assertFalse(self.media.exists())
+        self.assertFalse(Category.objects.filter(slug="campus").exists())
+        self.assertFalse(MediaAsset.objects.exists())
+        self.assertFalse(Article.objects.exists())
+        self.load_news()
+        self.assertEqual(MediaAsset.objects.count(), 2)
+        self.assertEqual(self.client.get("/uploads/unused.png").status_code, 404)
+        self.assertIn("0 new", self.load_news())
+
+    def test_collect_errors_without_disclosing_content(self):
+        (self.uploads / "desktop.ini").touch()
+        (self.uploads / "Thumbs.db").mkdir()
+        (self.uploads / "extra.txt").touch()
+        (self.uploads / "bad.jpg").write_bytes(b"broken")
+        self.data["articles"].extend([
+            dict(self.story, slug="metadata", cover="/uploads/desktop.ini"),
+            dict(self.story, slug="missing", cover="/uploads/gone.png"),
+            dict(self.story, slug="private", body="private text", cover="http://example.org/?secret=42"),
+        ])
+        with self.assertRaises(CommandError) as caught:
+            self.load_news()
+        message = str(caught.exception)
+        for label in ("desktop.ini", "Thumbs.db", "extra.txt", "bad.jpg", "metadata", "missing", "gone.png", "private"):
+            self.assertIn(label, message)
+        self.assertNotIn("secret=42", message)
+        self.assertNotIn("private text", message)
+        self.assertFalse(self.media.exists())
+        self.assertFalse(Category.objects.filter(slug="campus").exists())
+
+    def test_rollback_removes_only_new_files(self):
+        existing = media.store(self.image, "existing.png", "existing.png")
+        (self.uploads / "existing.png").write_bytes(self.image)
+        with patch.object(Article, "save", side_effect=OperationalError), self.assertRaises(CommandError):
+            self.load_news()
+        self.assertEqual(Path(existing.file.path).read_bytes(), self.image)
+        self.assertFalse((self.media / "covers/test.png").exists())
+        self.assertFalse(Category.objects.filter(slug="campus").exists())
+        self.assertEqual(MediaAsset.objects.count(), 1)
+
+    def test_report_cleanup_failure(self):
+        with patch.object(Article, "save", side_effect=OperationalError), \
+                patch.object(Path, "unlink", side_effect=PermissionError), \
+                self.assertRaisesRegex(CommandError, "Could not remove: test.png"):
+            self.load_news()
+        self.assertFalse(MediaAsset.objects.exists())
+
+    def test_external_cover_round_trip(self):
+        link = "https://example.org/art%20work.jpg?signature=" + "x" * 4096 + "&a=%2F%2B#image"
+        self.story["cover"] = link
+        self.load_news()
+        article = news.feed(True)["articles"][0]
+        self.assertEqual(article["cover"], link)
+        with patch.dict(accounts.sessions, {"test-token": 10**12}):
+            response = self.client.put("/api/admin/articles/test", dict(article, title="Edited", status="published"),
+                                       content_type="application/json", HTTP_X_ADMIN_TOKEN="test-token")
+            self.assertEqual(response.status_code, 200)
+            response = self.client.post("/api/admin/articles", dict(article, slug="second"),
+                                        content_type="application/json", HTTP_X_ADMIN_TOKEN="test-token")
+            self.assertEqual(response.json()["article"]["cover"], link)
+        self.assertEqual(news.feed()["articles"][0]["cover"], link)
+        for url in ("http://example.com/a", "data:image/png;base64,abc", "javascript:void(0)",
+                    "https://invalid..org/x", "https://example.org/a b", "https://example.org/a\x00b"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                news.save(dict(article, cover=url), "test")
+
+
 class Recovery(SimpleTestCase):
     def test_round_trip(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -135,7 +227,8 @@ class Recovery(SimpleTestCase):
             story = dict(title="Story", slug="story", category="events", cover="/uploads/test.png",
                          publishedAt="2020-01-01", status="published")
             data = dict(categories=[dict(slug="events", name="Events")],
-                        articles=[story, dict(story, slug="private", status="draft")])
+                        articles=[story, dict(story, slug="private", status="draft",
+                                               cover="https://example.org/?sig=" + "a" * 4096)])
             (source / "news.json").write_text(json.dumps(data))
             run("migrate", "--noinput")
             run("import_news", "--source", tmp, "--dry-run")
@@ -148,7 +241,8 @@ class Recovery(SimpleTestCase):
             check = ("from portal.news import feed; "
                      "assert [a['slug'] for a in feed()['articles']] == ['story']; "
                      "assert feed()['articles'][0]['title'] == 'Story'; "
-                     "assert len(feed(True)['articles']) == 2")
+                     "assert len(feed(True)['articles']) == 2; "
+                     "assert feed(True)['articles'][1]['cover'] == 'https://example.org/?sig=' + 'a'*4096")
             run("shell", "-c", check)
             backup = Path(run("backup_portal", "--output", tmp))
             run("restore_portal", backup, "--verify-only")

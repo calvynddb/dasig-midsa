@@ -145,7 +145,7 @@ The editor sends `X-Admin-Token` after login. Every password holder has full edi
 
 Run `python manage.py migrate` before first use and after schema changes. Use the project virtual environment for all commands below. In PowerShell, substitute `& $env:PYTHON` for `python` if the environment is inactive.
 
-Django stores articles and categories in `var/portal.sqlite3` and uploads in `var/media/covers/`. Keep the whole data directory private. Only Django should serve `/uploads/`. A visitor can fetch a cover when at least one published story using it has reached its publication date in Manila. Editors can preview private uploads with their token. External HTTPS images remain under the host's access rules.
+Django stores articles and categories in `var/portal.sqlite3` and uploads in `var/media/covers/`. Keep the whole data directory private. Only Django should serve `/uploads/`. A visitor can fetch a cover when at least one published story using it has reached its publication date in Manila. Editors can preview private uploads with their token. External HTTPS images remain under the host's access rules. Signed URLs can exceed 2,048 characters. The editor preserves the encoded path and query. The full JSON request must fit within 1,000,000 bytes.
 
 Uploads accept JPEG, PNG, GIF and WebP files up to 5,000,000 bytes, 25 million pixels per frame and 100 million pixels in total. Deleting an article preserves its image for other stories. With the server stopped, review unattached files older than 24 hours using `python manage.py cleanup_media --dry-run`. Run `python manage.py cleanup_media --apply` to remove them. This includes unsaved uploads. Retry failed deletions after correcting file permissions.
 
@@ -158,7 +158,11 @@ python manage.py import_news --dry-run
 python manage.py import_news
 ~~~
 
-Use `--source DIRECTORY` when the two inputs live elsewhere. The dry run rolls back database changes and removes temporary uploads. Identical entries are skipped. Resolve any reported conflicts or invalid files before retrying. Check a published story, a draft and a scheduled cover. Retain the originals until you have tested recovery.
+Use `--source DIRECTORY` when the two inputs live elsewhere. Both commands check the records and stage new images in temporary storage. The dry run lists new and unchanged records, publication counts, unattached images and skipped files. It leaves the database and permanent covers unchanged.
+
+The importer skips only regular files named `desktop.ini`, `Thumbs.db` or `.DS_Store`, regardless of case, and only if no article references them. Review any other unexpected files, links, junctions or directories. Resolve missing covers, corrupt files and conflicting records in a working copy of the source before retrying. The import writes only after validation succeeds. Identical records are skipped. If a write fails, the command rolls back database changes and reports any new files it could not remove.
+
+Check a published story, a draft and a scheduled cover. Retain the originals until you have tested recovery.
 
 ### Backup and restore
 
@@ -173,6 +177,12 @@ python manage.py restore_portal $backup --verify-only
 Confirm that `$backup` is the intended snapshot. Use only trusted backups from the same migration version. Verification checks database integrity, file sizes and checksums. Store backups with restricted access because they include drafts.
 
 Run `python manage.py restore_portal $backup` for an empty installation. Add `--replace` to replace existing data. The command verifies a staged copy and prints the previous directory location for rollback. Restart the server and verify a known published story, a draft and an image. To roll back, stop the server, move the restored directory aside and rename the previous directory to the original data directory name.
+
+### Recover a backup from before migration 0003
+
+For backups from the earlier version of issue #3, use a separate checkout of the matching revision (such as `d488520` for migration 0002). Set `MIDSA_DATA_DIR` to a new, empty private directory outside both checkouts. Verify and restore the trusted backup there with the matching revision. Keep the original snapshot intact.
+
+With the server stopped, switch to the updated checkout while keeping the same data directory. Run `python manage.py migrate`, confirm the stories and covers, then create and verify a new backup. The updated verifier requires the current migration history.
 
 ## Troubleshooting
 

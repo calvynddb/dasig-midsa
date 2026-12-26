@@ -63,14 +63,15 @@ def clean(data, old=None, *, categories=None, covers=None):
     url = str(data.get("cover") or "").strip()
     cover = None
     if match := LOCAL.fullmatch(url):
-        if covers is None:
-            cover = MediaAsset.objects.filter(file="covers/" + match[1]).first()
-            if cover and not cover.file.storage.exists(cover.file.name):
-                raise ValueError("Cover image is missing.")
+        name = match[1]
+        if covers is not None:
+            cover = covers.get(name)
+            if not cover:
+                raise ValueError(f"Missing or invalid cover: {name}")
         else:
-            cover = covers.get(match[1])
-        if not cover:
-            raise ValueError("Cover image is missing.")
+            cover = MediaAsset.objects.filter(file="covers/" + name).first()
+            if not cover or not cover.file.storage.exists(cover.file.name):
+                raise ValueError("Cover image is missing.")
         url = ""
     elif url:
         try:
