@@ -1,0 +1,22 @@
+{% extends "support/base.html" %}
+{% block title %}Ask an officer{% endblock %}
+{% block content %}
+{% if reference %}
+<h1>{% if created %}Request received{% else %}Request already received{% endif %}</h1>
+{% if not created %}<p>This form was already sent. Any changes in this submission were ignored.</p>{% endif %}
+<p>Save this private reference now. Anyone with it can read your conversation and reply.</p>
+<p class="panel"><code>{{ reference }}</code></p>
+<p>Use <a href="/help/status/">Check a request</a> for updates before {{ expires|date:"DATETIME_FORMAT" }} Manila time. We cannot promise a response time. No automatic email is sent.</p>
+{% else %}
+<h1>Ask an officer</h1>
+<p>Describe the issue briefly. Leave out student IDs, grades, bank details, passwords and health information.</p>
+<p>Only the officer handling your request can read your message through the officer portal. Include an email only if you want them to contact you outside this page. You can check replies here without email.</p>
+<p>Your request and replies expire {{ days }} days after submission and are then due for deletion. You can ask about privacy in your request.</p>
+<form method="post" action="/help/contact/" autocomplete="off">
+{% csrf_token %}
+{{ form.as_p }}
+<p>Review the details above before sending. No chat history is attached.</p>
+<button type="submit">Send to an officer</button>
+</form>
+{% endif %}
+{% endblock %}
