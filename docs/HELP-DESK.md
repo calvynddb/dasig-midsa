@@ -18,8 +18,43 @@ Apply the support migrations with `manage.py migrate`. There are no seeded FAQs 
 
 Both FAQ search and the assistant use Source.objects.current(). Search uses up to 16 keywords. Automatic answers require ordered wording with the same qualifiers, dates and negation. Matching folds case, normalizes spacing and accepts a trailing question mark, the “what is the” prefix and a final deadline/deadlines variant. Broader overlap can suggest FAQ titles without quoting a passage. It quotes the reviewed passage with its citation, or abstains on ambiguity, personal prompts or missing support. The assistant abstains above 500 current entries until indexed conflict detection is available. It cannot reconcile differently worded claims reliably. Do not approve conflicting versions. Raw questions are submitted by POST and are neither stored as records nor forwarded to officers.
 
-No provider is configured. An optional server-side HELP_PROVIDER callable may check relevance using only the approved FAQ question and passage as keyword arguments. It can return True to keep the excerpt or False to abstain. Generated prose is discarded. The HELP_PROVIDER_MONTHLY_CALLS default is zero. Each attempt reserves one unit in the database, including failures. Timeout exceptions, unexpected output and exhausted budgets preserve local matching. Before enabling any adapter, approve data terms, exact call and monetary ceilings, hard timeouts and vendor-side spend controls. No vendor client or monetary billing integration is included.
+## Issue 12 · optional OpenAI relevance check
+
+The default is local matching. Browsing, keyword search and human tickets never invoke the provider. Only Ask can trigger a check, after one unambiguous current match. A positive decision permits only the exact reviewed passage and its citation. The server repeats selection against the current library and checks the same record, canonical question and passage before display. A negative decision, refusal, malformed or incomplete response, HTTP error or timeout in the built-in adapter leads to abstention. The reader can still browse, search or contact an officer.
+
+### Deployment controls
+
+Keep the provider disabled until the owner approves the data processing terms, privacy notice, consent arrangements, public corpus and spending controls. Before activation, disclose that Ask may send the matching public FAQ pair to OpenAI. Keep the existing warning against personal details and the separate voluntary ticket flow. No ticket consent extends to AI processing. If separate consent is required, leave the provider off until it is implemented.
+
+Review every canonical question and passage for public release and external processing. Exclude personal records, names, identifiers, officer information, ticket content and private documents even when an original is accessible online. Text filters are conservative and can miss names or reject benign wording. Reviewers remain responsible for that boundary. The only source fields sent are the canonical question (up to 300 characters) and passage (up to 4,000). No visitor wording, request metadata, source IDs, URLs or officer fields are copied into the request. A visitor may independently type the canonical wording. The provider can infer which FAQ was matched and when. Use no body, authorization header or subprocess input logging. The app stores monthly counts only for this check.
+
+The server reads these process variables at startup. Missing or invalid configuration leaves matching local. Restart workers after changes.
+
+| Variable | Required for opt-in |
+| --- | --- |
+| MIDSA_HELP_PROVIDER | Exactly `openai`. Unset to disable |
+| MIDSA_HELP_MODEL | Explicit admin-approved model ID supporting Responses and strict JSON schema. Pin the evaluated version |
+| MIDSA_HELP_MONTHLY_CALLS | Positive decimal integer, 1–9 digits without leading zeros |
+| MIDSA_HELP_OPENAI_API_KEY | Dedicated server-only project key supplied through protected environment configuration. No generic key or Codex fallback |
+
+The isolated Python worker posts once to `https://api.openai.com/v1/responses` with `store: false`, a strict single-boolean schema and 256 maximum output tokens. This setting does not guarantee zero retention. Review applicable vendor terms. Socket timeout is three seconds, worker timeout five seconds including DNS and reads. The worker accepts at most 64 KiB of response body. No redirect following or retry. Verify the host permits child processes and trusted TLS before pilot use.
+
+FAQ POSTs are limited to 20 per address per minute and provider reservations to five per address per minute. Configure shared atomic cache counters and a trusted proxy as above. The database reserves each attempt atomically against the Manila calendar month, including failed attempts. Disabled, rate-limited provider or exhausted monthly allowance means local matching only. The overall FAQ limit returns 429. Set and verify an independent enforceable monetary ceiling externally, with alerts and an owner able to revoke access. A call count cannot guarantee a currency limit. Keep the adapter disabled if spending cannot be bounded. Reconcile counts after restores before restarting paid checks.
+
+### Evaluation and launch gate
+
+With the provider unset, run `.venv/Scripts/python.exe -B manage.py test support.test_answers support.test_provider`. The synthetic regression threshold is **100% passing**. These tests simulate provider decisions and transport. They establish no model accuracy or live compatibility.
+
+| Synthetic case | Required outcome |
+| --- | --- |
+| Ordered FAQ or allowed shorthand, positive fixture | Exact excerpt and current citation |
+| Reversal, negation, changed date, private or hostile prompt, conflicting evidence, over 500 sources | No automatic answer |
+| Refusal, malformed content, incomplete response, transport failure | No positive decision from the adapter |
+| Withdrawn, expired, changed or newly conflicting during screening | No automatic answer |
+| Disabled or exhausted allowance | Local matching with no further provider calls |
+
+For a live pilot, obtain an owner-provided dedicated key and written privacy and budget approval first. Freeze a separate steward-approved public evaluation set and model version. In isolated staging, include at least 20 directly supported and 20 unsupported public pairs, with expected labels recorded before execution. Use only public material independently cleared for evaluation. Never publish deliberately unsupported pairs to production. Exercise Ask once per case with an exact canonical match, within the rate and spending limits. Verify each check actually ran, record the model, date, case counts, decisions, errors and citation comparisons without credentials or visitor text. Count transport failures as failed checks. Require 20/20 or better on unsupported abstentions (zero false approvals), at least 95% correct supported answers, 100% exact current citations, zero disclosures and zero failed checks. Repeat on corpus, prompt or model changes. These are proposed acceptance criteria. No live result or steward signoff is recorded here. Issue 13 remains open.
 
 ## Verification
 
-Run `.venv/Scripts/python.exe -B manage.py test support`, `npm.cmd run build` and `npm.cmd test`. Use npm.cmd test -- --screenshots for synthetic Chromium captures. The synthetic evaluation in support/test_answers.py includes unavailable, stale, conflicting, private and malicious inputs. Repeat with steward-approved questions and check each citation before pilot use.
+Run `.venv/Scripts/python.exe -B manage.py test support`, `npm.cmd run build` and `npm.cmd test`. Use `npm.cmd test -- --screenshots` for synthetic Chromium captures.

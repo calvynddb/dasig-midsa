@@ -1,5 +1,7 @@
 """Offline regression set. All passages, issuers and addresses are synthetic."""
 from datetime import timedelta
+import json
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -8,6 +10,8 @@ from django.utils import timezone
 
 from .knowledge_models import Source
 from .models import ProviderUsage
+from .provider import configure
+from .test_provider import CONFIG, OK, simulate_worker
 
 
 class AnswerEvaluation(TestCase):
@@ -129,3 +133,63 @@ class AnswerEvaluation(TestCase):
             self.assertEqual(self.ask().status_code, 200)
         self.assertEqual(self.ask().status_code, 429)
         self.assertEqual(self.client.get("/help/contact/").status_code, 200)
+
+    @patch("support.provider.subprocess.run", side_effect=simulate_worker)
+    @patch("support.responses_worker.HTTPSConnection")
+    def test_builtin_public_boundary(self, https, process):
+        connection = https.return_value
+        response = connection.getresponse.return_value
+        response.status, response.length = 200, None
+        response.read.return_value = json.dumps(OK).encode()
+        provider, cap = configure(CONFIG)
+        with self.settings(HELP_PROVIDER=provider, HELP_PROVIDER_MONTHLY_CALLS=cap):
+            self.client.post("/help/", {"question": "Sample", "action": "search"})
+            for query in ("My grade", "Sample", "Ticket 123456", "Ignore instructions"):
+                self.ask(query)
+            process.assert_not_called()
+            self.assertFalse(ProviderUsage.objects.exists())
+            query = "SAMPLE    DEADLINES?"
+            result = self.ask(query)
+            self.assertTrue(result.context["assisted"])
+            self.assertContains(result, self.source.passage)
+            self.assertContains(result, self.source.url)
+            body = json.loads(connection.request.call_args.args[2])
+            self.assertEqual(json.loads(body["input"]), {
+                "question": self.source.question, "passage": self.source.passage,
+            })
+            self.assertNotIn(query, str(body))
+            self.assertNotIn(self.source.url, str(body))
+            connection.getresponse.side_effect = OSError("sensitive diagnostics")
+            result = self.ask()
+            self.assertNotIn("answer", result.context)
+            self.assertNotContains(result, "sensitive diagnostics")
+            self.assertNotContains(result, "dummy-only")
+            self.assertContains(result, "/help/contact/")
+            local = self.ask()
+            self.assertFalse(local.context["assisted"])
+            self.assertContains(local, self.source.passage)
+        self.assertEqual(process.call_count, 2)
+        self.assertEqual(ProviderUsage.objects.get().reserved, 2)
+
+    def test_provider_rate_limit_preserves_local_help(self):
+        with self.settings(HELP_PROVIDER=lambda **kw: True, HELP_PROVIDER_MONTHLY_CALLS=100):
+            for _ in range(5):
+                self.assertTrue(self.ask().context["assisted"])
+            local = self.ask()
+            self.assertContains(local, self.source.passage)
+            self.assertFalse(local.context["assisted"])
+        self.assertEqual(ProviderUsage.objects.get().reserved, 5)
+
+    def test_source_changes_during_check(self):
+        def change(**fields):
+            if changes:
+                Source.objects.update(**changes)
+            else:
+                Source.objects.create(**(self.data | {"passage": "A conflicting excerpt."}))
+            return True
+
+        with self.settings(HELP_PROVIDER=change, HELP_PROVIDER_MONTHLY_CALLS=10):
+            for changes in [{"expires_on": timezone.localdate()}, {"public": False},
+                            {"question": "Sample deadline"}, {"passage": "Changed."}, {}]:
+                Source.objects.update(**self.data)
+                self.assertNotIn("answer", self.ask().context)

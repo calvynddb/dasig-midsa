@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from .answers import screen, select, suggestions
-from .common import endpoint
+from .common import allowed, endpoint
 from .knowledge_models import Source
 from .models import ProviderUsage
 
@@ -26,10 +26,10 @@ class Query(forms.Form):
     action = forms.ChoiceField(choices=[("search", "Search"), ("ask", "Ask")])
 
 
-def reserve():
+def reserve(request):
     # A call is charged before invocation, including on timeout or failure.
     cap = getattr(settings, "HELP_PROVIDER_MONTHLY_CALLS", 0)
-    if type(cap) is not int or cap <= 0:
+    if type(cap) is not int or cap <= 0 or not allowed(request, "faq-provider", 5):
         return False
     month = timezone.localdate().replace(day=1)
     ProviderUsage.objects.get_or_create(month=month)
@@ -60,14 +60,15 @@ def help_desk(request):
                 if not answer:
                     context["suggestions"] = suggestions(query, candidates)
             if answer:
-                accepted, assisted = screen(answer, getattr(settings, "HELP_PROVIDER", None), reserve)
+                accepted, assisted = screen(answer, settings.HELP_PROVIDER, lambda: reserve(request))
                 context["assisted"] = assisted
                 if accepted:
                     # The optional check may take time. Recheck the whole set for
                     # withdrawals, expiry and newly conflicting guidance.
                     fresh = list(Source.objects.current().order_by("question", "pk")[:501])
                     current, _ = select(query, fresh)
-                    if len(fresh) <= 500 and current == answer and current.passage == answer.passage:
+                    if (len(fresh) <= 500 and current == answer
+                            and current.question == answer.question and current.passage == answer.passage):
                         context["answer"] = current
                 if "answer" not in context:
                     reason = "I couldn’t confirm this guidance. Please check with an officer."

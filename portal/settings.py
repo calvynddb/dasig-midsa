@@ -2,6 +2,10 @@ import os
 import secrets
 from pathlib import Path
 
+from support.provider import configure
+
+HELP_PROVIDER, HELP_PROVIDER_MONTHLY_CALLS = configure(os.environ)
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("MIDSA_DATA_DIR", BASE_DIR / "var")).resolve()
 SECRET_KEY = os.environ.get("MIDSA_SECRET_KEY") or secrets.token_urlsafe(48)
