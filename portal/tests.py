@@ -9,23 +9,34 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.conf import settings
+from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command, CommandError
 from django.db import OperationalError
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
-from . import accounts, media, news
+from . import media, news
 from .models import Article, Category, MediaAsset
 
 
 class Routes(TestCase):
     def test_pages(self):
-        for route in ("/", "/midsa.html", "/news.html", "/article.html?slug=test", "/admin.html"):
+        for route in ("/", "/midsa.html", "/news.html", "/resources/", "/help/"):
             with self.subTest(route=route):
                 self.assertContains(self.client.get(route), "MIDSA")
-        for route, target in (("resources", "midsa.html#resources"), ("help", "midsa.html#help"),
-                              ("about", "midsa.html#about"), ("officers", "admin.html")):
-            self.assertRedirects(self.client.get(f"/{route}/"), "/" + target, fetch_redirect_response=False)
+        self.assertContains(self.client.get("/article.html?slug=test"), "Story not found", status_code=404)
+        for route, target in (("/admin.html", "/officers/login/?next=/admin.html"),
+                              ("/about/", "/midsa.html#about"), ("/officers/", "/officers/login/?next=/officers/")):
+            self.assertRedirects(self.client.get(route), target, fetch_redirect_response=False)
+
+    def test_shared_security_headers(self):
+        for route in ("/", "/resources/", "/help/", "/officers/login/"):
+            response = self.client.get(route)
+            self.assertContains(response, 'id="contact"')
+            self.assertIn("frame-ancestors 'none'", response["Content-Security-Policy"])
+            self.assertNotIn("unsafe-inline", response["Content-Security-Policy"])
+            self.assertEqual(response["Referrer-Policy"], "same-origin")
 
     def test_data_boundary(self):
         self.assertEqual(self.client.get("/api/news").json()["articles"], [])
@@ -56,11 +67,14 @@ class Storage(TestCase):
 
         check(404)
         article = news.save(self.item)
+        self.assertEqual(self.client.get(self.url, HTTP_X_ADMIN_TOKEN="ignored").status_code, 404)
         check(404)
-        with patch.dict(accounts.sessions, {"valid": 10**12}):
-            response = self.client.get(self.url, HTTP_X_ADMIN_TOKEN="valid")
+        self.client.force_login(User.objects.create_superuser('synthetic'))
+        with self.subTest(identity="publisher"):
+            response = self.client.get(self.url)
             self.assertEqual(b"".join(response.streaming_content), self.raw)
             response.close()
+        self.client.logout()
         article.update(status="published", publishedAt="2099-12-31")
         news.save(article, article["slug"])
         check(404)
@@ -86,10 +100,13 @@ class Storage(TestCase):
         self.assertEqual(news.save(dict(original, cover=link), "bulletin")["cover"], link)
 
     def test_failures(self):
-        with patch.dict(accounts.sessions, {"valid": 10**12}):
+        self.client.force_login(User.objects.create_superuser('synthetic'))
+        with self.subTest(identity="publisher"):
             for raw, code in ((b"GIF8broken", 400), (b"x" * 5000001, 413)):
-                result = self.client.post("/api/admin/upload", raw, content_type="image/gif",
-                                          HTTP_X_ADMIN_TOKEN="valid")
+                result = self.client.post("/officers/news/new/", dict(
+                    action="save", version=0, image=SimpleUploadedFile("bad.gif", raw),
+                    title="Invalid", body="Fixture", category="events", publishedAt=news.today(),
+                    alt="Fixture", credit="Fixture"))
                 self.assertEqual(result.status_code, code)
         with patch.object(MediaAsset, "save", side_effect=OperationalError):
             with self.assertRaises(OperationalError):
@@ -194,13 +211,16 @@ class LegacyImport(TestCase):
         self.load_news()
         article = news.feed(True)["articles"][0]
         self.assertEqual(article["cover"], link)
-        with patch.dict(accounts.sessions, {"test-token": 10**12}):
-            response = self.client.put("/api/admin/articles/test", dict(article, title="Edited", status="published"),
-                                       content_type="application/json", HTTP_X_ADMIN_TOKEN="test-token")
-            self.assertEqual(response.status_code, 200)
-            response = self.client.post("/api/admin/articles", dict(article, slug="second"),
-                                        content_type="application/json", HTTP_X_ADMIN_TOKEN="test-token")
-            self.assertEqual(response.json()["article"]["cover"], link)
+        self.client.force_login(User.objects.create_superuser('synthetic'))
+        url = f"/officers/news/{Article.objects.get().pk}/"
+        change = dict(title="Edited", body="Fixture", category="campus", alt="Fixture",
+                      credit="Fixture", publishedAt=news.today(), action="submit", version=0)
+        self.assertEqual(self.client.post(url, change).status_code, 302)
+        self.assertEqual(Article.objects.get().revisions.first().snapshot["cover"], link)
+        self.client.force_login(User.objects.create_superuser("reviewer"))
+        self.assertEqual(self.client.post(url, dict(action="approve", version=2)).status_code, 302)
+        self.assertEqual(news.feed()["articles"][0]["title"], "Edited")
+        self.assertEqual(news.save(dict(article, slug="second", status="draft"))["cover"], link)
         self.assertEqual(news.feed()["articles"][0]["cover"], link)
         for url in ("http://example.com/a", "data:image/png;base64,abc", "javascript:void(0)",
                     "https://invalid..org/x", "https://example.org/a b", "https://example.org/a\x00b"):
@@ -215,9 +235,21 @@ class Recovery(SimpleTestCase):
             root = source / "var"
             env = dict(os.environ, MIDSA_DATA_DIR=str(root))
 
+            # The sandbox may place TEMP inside this checkout. Exercise the real
+            # backup location guard against an isolated application copy.
+            project = settings.BASE_DIR
+            if source.resolve().is_relative_to(project.resolve()):
+                import shutil
+                project = source / "project"
+                project.mkdir()
+                shutil.copyfile(settings.BASE_DIR / "manage.py", project / "manage.py")
+                for app in ("portal", "resources", "support"):
+                    shutil.copytree(settings.BASE_DIR / app, project / app,
+                                    ignore=shutil.ignore_patterns("__pycache__"))
+
             def run(*args, success=True):
                 result = subprocess.run([sys.executable, "-B", "manage.py", *args],
-                                        env=env, cwd=settings.BASE_DIR, capture_output=True, text=True)
+                                        env=env, cwd=project, capture_output=True, text=True)
                 self.assertEqual(result.returncode == 0, success, result.stderr)
                 return result.stdout.strip()
 

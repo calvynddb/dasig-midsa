@@ -18,7 +18,6 @@ if __name__ == "__main__":
     from django.conf import settings
     from django.db import connection
     from django.db.migrations.executor import MigrationExecutor
-    from portal.accounts import PASSWORD
 
     if not settings.DATA_DIR.is_dir():
         raise SystemExit("Initialize storage with python manage.py migrate first.")
@@ -29,6 +28,4 @@ if __name__ == "__main__":
     host, port = os.environ.get("HOST", "127.0.0.1"), int(os.environ.get("PORT", 8000))
     with make_server(host, port) as http:
         print(f"MIDSA server: http://{host}:{http.server_port}", flush=True)
-        if not os.environ.get("MIDSA_ADMIN_PASSWORD"):
-            print("Temporary editor password:", PASSWORD, flush=True)
         http.serve_forever()

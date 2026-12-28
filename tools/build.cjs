@@ -6,4 +6,4 @@ for (const file of [...fs.readdirSync('.').filter(n => n.endsWith('.js')),
   execFileSync(process.execPath, ['--check', file], {stdio:'inherit'});
 }
 execFileSync(python, ['-B', 'manage.py', 'check'], {stdio:'inherit'});
-execFileSync(python, ['-B', 'manage.py', 'test', 'portal'], {stdio:'inherit'});
+execFileSync(python, ['-B', 'manage.py', 'test', 'portal', 'resources', 'support'], {stdio:'inherit'});

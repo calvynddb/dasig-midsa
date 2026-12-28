@@ -68,3 +68,44 @@ class Article(models.Model):
             models.CheckConstraint(condition=models.Q(status__in=["draft", "published"]),
                                    name="valid_article_status"),
         ]
+
+class OfficerTerm(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    ends_on = models.DateField()
+    generation = models.PositiveIntegerField(default=0)
+    code_digest = models.CharField(max_length=64, blank=True)
+    code_until = models.DateTimeField(null=True)
+
+
+class AccessEvent(models.Model):
+    actor_id = models.PositiveBigIntegerField()
+    target_id = models.PositiveBigIntegerField()
+    action = models.CharField(max_length=24)
+    before = models.JSONField()
+    after = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AccessAttempt(models.Model):
+    key = models.CharField(max_length=64, primary_key=True)
+    expires = models.DateTimeField(db_index=True)
+    count = models.PositiveIntegerField(default=0)
+
+
+class ArticleRevision(models.Model):
+    """Append-only editorial snapshots. Article holds the last approved public copy."""
+    article = models.ForeignKey(Article, on_delete=models.CASCADE, related_name="revisions")
+    number = models.PositiveIntegerField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    actor_name = models.CharField(max_length=150)
+    created_at = models.DateTimeField(auto_now_add=True)
+    action = models.CharField(max_length=40)
+    state = models.CharField(max_length=12)
+    snapshot = models.JSONField()
+    cover = models.ForeignKey(MediaAsset, null=True, on_delete=models.PROTECT, related_name="revisions")
+
+    class Meta:
+        ordering = ["-number"]
+        constraints = [
+            models.UniqueConstraint(fields=["article", "number"], name="unique_story_revision"),
+        ]

@@ -1,18 +1,29 @@
-from django.urls import path, re_path
-from django.views.generic import RedirectView
+from django.contrib.auth.views import LogoutView
+from django.views.decorators.cache import never_cache
+from django.urls import include, path, re_path
 
-from . import helpdesk, officers, public, resources
+from . import editorial, editor_api, news, officer_auth, officers, public, reading
 
-ASSETS = ("midsa.html", "news.html", "article.html", "admin.html", "site.css", "editor.css",
-          "site.js", "home.js", "archive.js", "story.js", "midsa-news.js", "news-data.js")
+ASSETS = ("officers.css", "site.css", "editor.css", "workspace.css", "workspace.js", "site.js")
 urlpatterns = [
-    path("", public.static_file, {"name": "midsa.html"}, name="home"),
+    path("", reading.page, {"section": reading.home}, name="home"),
+    path("midsa.html", reading.page, {"section": reading.home}),
+    path("news.html", reading.page, {"section": reading.archive}),
+    path("article.html", reading.page, {"section": reading.article}),
     *[path(name, public.static_file, {"name": name}) for name in ASSETS],
     re_path(r"^(?P<name>assets/[\w-]+\.(?:png|jpg|jpeg|gif|webp|woff2|txt))$", public.static_file),
     re_path(r"^uploads/(?P<name>[\w-]+\.(?:png|jpg|jpeg|gif|webp))$", public.cover),
     path("about/", public.about),
-    path("resources/", resources.library),
-    path("help/", helpdesk.help_desk),
-    path("officers/", RedirectView.as_view(url="/admin.html")),
-    path("api/<path:endpoint>", officers.api),
+    path("", include("resources.urls")),
+    path("", include("support.urls")),
+    path("officers/news/", include(editorial.patterns)),
+    path("api/news", news.public_feed),
+    path("admin.html", officers.legacy_entry),
+    path("officers/login/", officer_auth.login, name="login"),
+    path("officers/logout/", never_cache(LogoutView.as_view()), name="logout"),
+    path("officers/activate/", officer_auth.claim),
+    path("officers/accounts/", officer_auth.accounts),
+    path("officers/accounts/<int:pk>/", officer_auth.accounts),
+    path("officers/", officers.workspace, name="workspace"),
+    path("api/admin/news", editor_api.feed),
 ]

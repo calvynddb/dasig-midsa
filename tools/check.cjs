@@ -5,10 +5,10 @@ const {spawn} = require('node:child_process');
 const {once} = require('node:events');
 const {randomUUID} = require('node:crypto');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
+const username = 'synthetic-editor';
 const password = randomUUID();
 const snapshot = process.argv.includes('--screenshots');
 const sizes = [[320,640],[360,800],[390,844],[768,1024],[1024,768],[1366,768],[1440,900],[667,375]];
@@ -24,308 +24,375 @@ async function geometry(page, waitForFonts = true) {
   });
   assert.deepEqual(result, {width:result.width,scroll:result.width,overflow:[]}, page.url()+' '+JSON.stringify(result));
 }
-async function run(browser, base, capture) {
+async function run(browser, base, capture, pdf) {
   console.log(browser.browserType().name(), 'checking public layouts');
-  const page = await browser.newPage({baseURL:base,reducedMotion:'reduce'});
+  async function localPage(options) {
+    const page = await browser.newPage({baseURL:base,serviceWorkers:'block',...options});
+    await page.context().route('**/*', route =>
+      new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+    return page;
+  }
+  const page = await localPage({reducedMotion:'reduce'});
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
+  page.on('console', msg => {
+    if (msg.type()==='error' && /content security policy/i.test(msg.text())) errors.push(msg.text());
+  });
+  // Playwright's WebKit screenshot sync injects an inline style. Keep the strict CSP check on every engine.
   async function snap(name) {
     if(capture) {
-      fs.mkdirSync('docs/screenshots',{recursive:true});
-      await page.screenshot({path:'docs/screenshots/'+name+'.png',fullPage:true});
+      fs.mkdirSync(capture,{recursive:true});
+      await page.screenshot({path:capture+'/'+name+'.png',fullPage:true,caret:"initial"});
     }
   }
   for(const [width,height] of sizes) {
     await page.setViewportSize({width,height});
-    await page.goto('/');
-    await page.locator('#stories .card').first().waitFor();
-    assert.equal(await page.locator('#stories .card').count(),3);
-    assert.deepEqual(await page.locator('#stories .ph').allTextContents(), Array(3).fill('[placeholder]'));
-    assert.ok(await page.locator('#stories .ph').evaluateAll(slots => slots.every(slot => slot.offsetHeight >= 80)));
-    assert.deepEqual(await page.locator('#panels .ph').allTextContents(), Array(6).fill('[placeholder]'));
-    const compact = width <= 704 || (width <= 960 && height <= 512);
-    assert.equal(await page.locator('#featured .card:visible').count(),compact ? 3 : 9);
-    assert.equal(await page.locator('.more-news').isVisible(),compact);
-    assert.equal(await page.locator('#featured .heading .arrow').isVisible(),!compact);
-    assert.equal(await page.locator('#identity').textContent(),'MIDSA');
-    assert.ok(await page.locator('.motion').isHidden());
-    assert.equal(await page.locator('.tiles').evaluateAll(grids => grids.flatMap(grid=>grid.getAnimations({subtree:true})).length),0);
-    assert.equal(await page.locator('#stories .card:visible').count(),3);
-    assert.ok(await page.locator('.tiles').evaluate(grid => {
-      const hero = grid.parentElement.getBoundingClientRect();
-      const cells = [...grid.children].filter(cell=>cell.offsetWidth);
-      const last = cells.at(-1).getBoundingClientRect();
-      const first = cells[0].getBoundingClientRect();
-      return Math.abs(first.left-hero.left) < 1 && Math.abs(first.top-hero.top) < 1
-        && Math.abs(last.right-hero.right) < 1 && Math.abs(last.bottom-hero.bottom) < 1
-        && cells.every(c=>getComputedStyle(c).boxShadow==='none')
-        && cells.length===20 && cells.filter(c=>c.children.length===1).length===7
-        && new Set(cells.map(c=>c.offsetLeft)).size===5 && new Set(cells.map(c=>c.offsetTop)).size===4;
-    }));
-    await geometry(page);
-    const metrics = await page.evaluate(() => {
-      const rect = selector => document.querySelector(selector).getBoundingClientRect();
-      return [rect('.identity img').bottom <= rect('#identity').top, rect('.quick a[href=\"news.html\"]').top < innerHeight,
-        Math.round(rect('#join').top-rect('#programs').bottom), document.querySelector('.identity img').naturalWidth];
-    });
-    assert.deepEqual(metrics,[true,true,compact?32:48,480],JSON.stringify({width,metrics}));
-    if ([390,1440].includes(width)) await snap('home-'+width);
-    if (width === 390) {
-      await page.click('.menu');
-      await page.keyboard.press('Escape');
-      assert.equal(await page.evaluate(()=>document.activeElement.className),'menu');
-      await page.click('.menu');
-      await page.click('#navigation a[href$="#help"]');
-      await page.waitForURL('**/#help');
-      await page.waitForSelector('#navigation a[href="#help"][aria-current="location"]',{state:'attached'});
-      assert.ok(await page.locator('#help').evaluate(e=>e.getBoundingClientRect().top>=-1));
-    }
-  }
-  for (const [width,height] of sizes.filter(([w]) => [320,390,768,1024,1440].includes(w))) {
-    await page.setViewportSize({width,height});
-    for (const url of ['/news.html','/article.html?slug=missing','/admin.html']) {
-      await page.goto(url);
-      // WebKit skips links by default unless full keyboard access is enabled.
-      if (browser.browserType() === webkit) await page.locator('.skip').focus();
-      else await page.keyboard.press('Tab');
-      assert.equal(await page.locator('.skip:focus').count(),1,url+' skip link');
-      await page.keyboard.press('Enter');
-      await page.locator('#main:focus').waitFor();
-      if (url === '/admin.html') {
-        await page.keyboard.press('Tab');
-        assert.equal(await page.locator('#pw:focus').count(),1);
-        assert.notEqual(await page.locator('#pw').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
-      } else {
-        if (width <= 896) await page.click('.menu');
-        assert.deepEqual(await page.locator('#navigation a:visible').allTextContents(),
-          ['Home','News','Resources','Help Desk','About MIDSA','Officer login']);
-      }
+    for(const url of ['/','/news.html','/article.html?slug=missing']) {
+      const response = await page.goto(url);
+      assert.equal(response.status(),url.startsWith('/article') ? 404 : 200);
       await geometry(page);
+      assert.equal(await page.locator('.card').count(),0);
+      assert.equal(await page.locator('main').getByText(/\[placeholder\]/).count(),0);
+      if (url==='/') {
+        assert.equal(await page.locator('#identity').textContent(),'MIDSA');
+        assert.equal(await page.locator('.identity img').evaluate(img=>img.naturalWidth),480);
+        assert.equal(await page.locator('.tiles i').count(),8);
+        assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
+        assert.ok(await page.getByText(/No news has been posted/).isVisible());
+        for (const path of ['/resources/','/help/','/officers/']) {
+          assert.equal(await page.locator('#navigation a[href="'+path+'"]').count(),1);
+        }
+      }
+      if (width===320 || width===390 || width===1440) await snap((url==='/'?'home':url.split('.')[0].slice(1))+'-'+width);
+      if (await page.locator('.menu').isVisible()) {
+        await page.locator('.menu').focus();
+        await page.keyboard.press('Enter');
+        assert.equal(await page.locator('.menu').getAttribute('aria-expanded'),'true');
+        await geometry(page);
+        await page.keyboard.press('Escape');
+        assert.equal(await page.evaluate(()=>document.activeElement.className),'menu');
+      }
     }
   }
-  await page.setViewportSize({width:390,height:844});
-  await page.route('**/*.woff2', route => route.abort());
   await page.goto('/');
+  console.log(browser.browserType().name(), 'checking breakpoints and direct anchors');
+  for (const width of [699,701,799,801,895,897,899,901,1099,1101,320]) {
+    await page.setViewportSize({width,height:width%4===1 ? 759 : 761});
+    await page.evaluate(()=>scrollTo(0,document.body.scrollHeight/2));
+    await geometry(page);
+    if (await page.locator('.menu').isVisible()) await page.click('.menu');
+    const fits = await page.locator('.mast').evaluate(header=>{
+      const bounds = header.getBoundingClientRect();
+      const links = [...header.querySelectorAll('a,button')].map(a=>a.getBoundingClientRect()).filter(r=>r.width);
+      return links.every((r,i)=>r.top>=bounds.top-1 && r.bottom<=bounds.bottom+1 &&
+        links.slice(i+1).every(s=>r.right<=s.left || s.right<=r.left || r.bottom<=s.top || s.bottom<=r.top));
+    });
+    assert.ok(fits,'Header controls at '+width);
+    await page.keyboard.press('Escape');
+  }
+  for (const id of ['about','programs','join','help','resources','contact','top']) {
+    await page.goto('/midsa.html#'+id);
+    await page.waitForFunction(id=>{
+      const rect = document.getElementById(id).getBoundingClientRect();
+      return rect.top>=-1 && rect.top<innerHeight;
+    },id);
+  }
+  await page.evaluate(()=>document.documentElement.style.fontSize='200%');
   await geometry(page);
-  await page.addStyleTag({content:':root { font-size: 200% }'});
-  assert.ok(await page.locator('.quick').evaluate(el=>el.offsetHeight < innerHeight / 4));
+  await page.route('**/*.woff2',route=>route.abort());
+  await page.goto('/news.html');
   await geometry(page);
   await page.unroute('**/*.woff2');
-  await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.goto('/');
-  const animationState = () => page.locator('.tiles').first().evaluate(el => el.getAnimations({subtree:true}).map(a=>a.playState));
-  const playing = await animationState();
-  assert.ok(playing.length === 7 && playing.every(s=>s==='running'));
-  assert.ok(await page.locator('.tiles b').evaluateAll(tiles => tiles.every(tile =>
-    getComputedStyle(tile,'::before').content === '""' &&
-    getComputedStyle(tile,'::after').content === '"[placeholder]"')));
-  await page.click('.motion');
-  assert.ok((await animationState()).every(s=>s==='paused'));
-  const faces = await page.locator('.tiles b').first().evaluate(tile => {
-    const [animation] = tile.getAnimations();
-    const front = getComputedStyle(tile,'::before'), back = getComputedStyle(tile,'::after');
-    const blue = getComputedStyle(tile.closest('.hero')).backgroundColor;
-    const orientations = [0,2000].map(time => {
-      animation.currentTime = time;
-      return Math.round(new DOMMatrix(getComputedStyle(tile).transform).m33);
-    });
-    return [front.backgroundColor === blue && back.backgroundColor === blue,
-      front.boxShadow,back.boxShadow,
-      front.backfaceVisibility,back.backfaceVisibility,...orientations];
-  });
-  assert.deepEqual(faces,[true,'none','none','hidden','hidden',1,-1]);
-  await page.click('.motion');
-  assert.ok((await animationState()).every(s=>s==='running'));
-  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollBehavior),'smooth');
-  await page.setViewportSize({width:1280,height:850});
-  const lead = page.locator('#stories .card').first();
-  const second = page.locator('#stories .card').nth(1);
-  assert.ok((await lead.boundingBox()).width > (await second.boundingBox()).width);
-  await lead.hover();
-  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#stories .card .sheet')).transform.startsWith('matrix3d('));
-  await page.mouse.move(0,0);
-  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#stories .card .sheet')).transform === 'none');
-  const panel = page.locator('#panels .card').first();
-  const tile = await panel.boundingBox();
-  assert.ok(tile.width >= 250 && tile.height >= 300);
-  assert.ok(await page.locator('#stories .card').evaluateAll(cards =>
-    cards.every(card=>card.querySelector('.card-body').offsetHeight < card.querySelector('.ph').offsetHeight)));
-  assert.ok(tile.x < (await lead.boundingBox()).x);
-  assert.ok((await page.locator('#panels .card').last().boundingBox()).y >= tile.y + tile.height);
-  const details = panel.locator('.card-body');
-  assert.equal(await details.evaluate(el=>getComputedStyle(el).opacity),'0');
-  await panel.hover();
-  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#panels .card-body')).opacity === '1');
-  assert.equal((await panel.boundingBox()).height,tile.height);
-  await page.mouse.move(0,0);
-  await page.emulateMedia({reducedMotion:'reduce'});
-  await page.locator('#stories .card').last().focus();
-  await page.keyboard.press('Tab');
-  // Windows WebKit skips links in its default Tab order. Focus the panel in keyboard mode.
-  if (browser.browserType().name() === 'webkit') await panel.focus();
-  assert.ok(await panel.evaluate(el=>el === document.activeElement));
-  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#panels .card-body')).opacity === '1');
-  await page.keyboard.press('Escape');
-  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#panels .card-body')).opacity === '0');
-  const phone = await browser.newPage({baseURL:base,viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
-  await phone.goto('/');
-  await phone.locator('#stories .card').first().waitFor();
-  assert.equal(await phone.locator('#featured .card:visible').count(),3);
-  assert.ok(await phone.locator('#stories .card').evaluateAll(cards=>{
-    const [lead, left, right] = cards.map(card=>card.getBoundingClientRect());
-    return Math.abs(left.top-right.top) < 1 && Math.abs(left.right-right.left) < 1
-      && Math.abs(lead.bottom-left.top) < 1 && Math.abs(lead.width-left.width-right.width) < 1;
-  }));
-  await phone.locator('.quick a[href="#help"]').tap();
-  await phone.waitForURL('**/#help');
-  assert.ok(await phone.locator('#help h2').evaluate(el=>el.getBoundingClientRect().top < innerHeight));
-  await phone.locator('footer a[href="#top"]').tap();
-  await phone.locator('.more-news').tap();
-  await phone.waitForURL('**/news.html');
-  await phone.locator('#grid .card').first().waitFor();
-  assert.equal(await phone.locator('#grid .card').count(),9);
-  await phone.setViewportSize({width:820,height:1180});
-  await phone.goto('/');
-  const cover = phone.locator('#panels .card').first();
-  await cover.waitFor();
-  await cover.tap();
-  assert.equal(await phone.locator('#panels .open').count(),1);
-  await cover.tap();
-  await phone.waitForURL('**/article.html?slug=outreach-science');
-  await phone.close();
-  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollBehavior),'auto');
-  await page.setViewportSize({width:390,height:844});
-  await page.goto('/news.html');
-  await page.locator('.demo').waitFor();
-  assert.equal(await page.locator('#grid .card').count(),9);
-  assert.deepEqual(await page.locator('#grid .ph').allTextContents(), Array(9).fill('[placeholder]'));
-  await snap('news-390');
-  await page.fill('#q','calculus');
-  await page.click('.card');
-  await page.locator('.article .prose').waitFor();
-  assert.equal(await page.locator('.article .cover').textContent(),'[placeholder]');
-  assert.equal(await page.locator('#grid .placeholder').count(),3);
-  assert.match(await page.title(),/calculus click .* MIDSA/);
-  await page.click('#back');
-  await page.locator('.card').waitFor();
-  assert.equal(await page.inputValue('#q'),'calculus');
-  await page.goto('/news.html?empty');
-  await page.getByText('No news has been posted yet.').waitFor();
-  await page.goto('/article.html?slug=missing');
-  await page.getByText('Story not found').waitFor();
-  await page.route('**/api/news',route => route.fulfill({status:503,body:'Unavailable'}));
-  for(const url of ['/','/news.html','/article.html?slug=missing']) {
-    await page.goto(url);
-    await page.locator('.retry').waitFor();
-  }
-  await page.unroute('**/api/news');
   console.log(browser.browserType().name(), 'checking editor and archive');
   await page.goto('/admin.html');
   await snap('editor-login');
-  await page.fill('#pw',password);
-  await page.click('#signIn');
-  await page.click('#newBtn');
-  await page.locator('#title').waitFor();
-  await snap('editor-form');
-  await page.fill('#title','Synthetic bulletin');
-  await page.fill('#body','## Test section\n\n**Example** <em>literal</em>');
-  await page.selectOption('#category','events');
-  await page.setInputFiles('#file','assets/logo.png');
-  await page.waitForFunction(()=>document.querySelector('#cover').value.startsWith('/uploads/'));
-  await page.locator('#coverCrop').waitFor();
-  assert.equal((await page.request.get(await page.inputValue('#cover'))).status(),404);
-  await page.fill('#alt','Test mark');
-  await page.fill('#caption','Caption');
-  await page.fill('#credit','Fixture');
-  await page.selectOption('#status','published');
-  await page.fill('#publishedAt','2099-12-31');
-  await page.getByText(/Scheduled for/).first().waitFor();
-  await geometry(page);
-  await page.click('#saveBtn');
-  await page.locator('#rows li').first().waitFor();
-  const feed = async () => (await (await page.request.get('/api/news')).json()).articles;
+  assert.equal(new URL(page.url()).pathname,'/officers/login/');
+  assert.equal(new URL(page.url()).searchParams.get('next'),'/admin.html');
+  await page.fill('[name=username]',username);
+  await page.fill('[name=password]',password);
+  await page.press('[name=password]','Enter');
+  await page.waitForURL('**/officers/news/');
+  const originalSize = page.viewportSize();
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({width,height:800});
+    for (const section of ['', 'accounts/', 'activate/']) {
+      assert.equal((await page.goto('/officers/'+section)).status(),200,section);
+      await geometry(page);
+      await snap('officer-'+(section.slice(0,-1)||'queue')+'-'+width);
+    }
+  }
+  await page.setViewportSize(originalSize);
+  await page.goto('/officers/');
+  await page.locator('main a[href="/officers/news/"]').last().click();
+  assert.equal((await page.request.get('/api/admin/news')).status(),200);
+  assert.equal((await page.request.post('/officers/news/categories/',{data:{name:'No CSRF'}})).status(),403);
+  const reader = await browser.newContext({baseURL:base});
+  assert.equal((await reader.request.get('/officers/news/')).status(),403);
+  const submit = async action => {
+    const [response] = await Promise.all([page.waitForNavigation(), page.click('button[value="'+action+'"]')]);
+    assert.ok(response.ok(), action + "" + response.status() + (await page.locator("body").innerText()).slice(0,700));
+  };
+  const reviewer = await localPage();
+  await reviewer.goto('/officers/login/');
+  await reviewer.fill('[name=username]','synthetic-reviewer');
+  await reviewer.fill('[name=password]',password);
+  await reviewer.press('[name=password]','Enter');
+  await reviewer.waitForURL('**/officers/');
+  const approve = async () => {
+    await submit('submit');
+    assert.equal(await page.locator('button[value=approve]').count(),0);
+    await page.getByText('A different publisher must approve this submission.').waitFor();
+    await reviewer.goto(page.url());
+    const [response] = await Promise.all([reviewer.waitForNavigation(),reviewer.click('button[value=approve]')]);
+    assert.ok(response.ok());
+    await page.reload();
+    await page.locator('#id_title').waitFor();
+  };
+  const archive = async url => {
+    await page.goto(url);
+    await page.getByText('Archive options').click();
+    await submit('archive');
+  };
+  const feed = async () => (await (await reader.request.get('/api/news')).json()).articles;
+  for (const path of ['/officers/documents/', '/officers/documents/new/', '/resources/', '/officers/help/',
+                      '/officers/help/knowledge/', '/officers/news/new/']) {
+    assert.equal((await page.goto(path)).status(),200,path);
+    if (path === '/resources/') {
+      assert.equal(await page.locator('footer small').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
+      await page.focus('[name=q]');
+      assert.equal(await page.locator('[name=q]:focus').count(),1);
+      assert.notEqual(await page.locator('[name=q]').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+    }
+    for (const width of [320,390,1440]) {
+      await page.setViewportSize({width,height:844});
+      await geometry(page);
+      await snap(path.split('/').filter(Boolean).join('-')+'-'+width);
+    }
+  }
+  const today = await page.inputValue('#id_publishedAt');
+  await page.fill('#id_title','Synthetic bulletin');
+  await page.fill('#id_body','## Test section\n\n**Example** <em>literal</em>');
+  await page.selectOption('#id_category','events');
+  await page.setInputFiles('#id_image','assets/logo.png');
+  await page.fill('#id_alt','Test mark');
+  await page.fill('#id_caption','Caption');
+  await page.fill('#id_credit','Fixture');
+  await page.fill('#id_publishedAt','2099-12-31');
+  await approve();
+  const edit = page.url();
+  await page.getByText('scheduled',{exact:true}).waitFor();
+  const savedCover = await page.locator('figure img').getAttribute('src');
   assert.equal((await feed()).length,0);
-  const headers = {'X-Admin-Token':await page.evaluate(()=>sessionStorage.getItem('midsa_token'))};
-  const admin = await (await page.request.get('/api/admin/news',{headers})).json();
-  const article = admin.articles[0];
-  assert.equal((await page.request.get(article.cover)).status(),404);
-  assert.equal((await page.request.get(article.cover,{headers})).status(),200);
-  assert.equal(article.caption,'Caption');
+  assert.equal((await reader.request.get(savedCover)).status(),404);
+  assert.equal((await page.request.get(savedCover)).status(),200);
+  assert.ok(await page.isDisabled('#id_slug'));
+  await page.fill('#id_publishedAt',today);
+  await approve();
+  const [article] = await feed();
   assert.equal(article.slug,'synthetic-bulletin');
-  const edit = '/api/admin/articles/'+article.slug;
-  assert.equal((await page.request.put(edit,{headers,data:{...article,slug:'changed'}})).status(),400);
-  assert.equal((await page.request.put(edit,{headers,data:{...article,publishedAt:'2026-02-31'}})).status(),400);
-  assert.ok((await page.request.put(edit,{headers,data:{...article,publishedAt:admin.today}})).ok());
+  assert.equal(article.caption,'Caption');
+  assert.equal((await reader.request.get(savedCover)).status(),200);
   assert.equal((await feed()).length,1);
-  assert.equal((await page.request.get(article.cover)).status(),200);
+  for (const width of [320,1440]) {
+    await page.setViewportSize({width,height:900});
+    await geometry(page);
+    await snap('saved-preview-'+width);
+  }
+  const preview = await page.locator('.prose').innerText();
   await page.goto('/news.html?category=retired');
   assert.equal(await page.locator('.demo').count(),0);
   await page.getByText(/That category is unavailable/).waitFor();
-  const events = page.locator('button[data-cat="events"]');
-  await events.focus();
-  await page.keyboard.press('Enter');
-  assert.equal(await events.getAttribute('aria-pressed'),'true');
-  assert.equal(await page.evaluate(()=>document.activeElement.dataset.cat),'events');
+  await page.selectOption('select[name=category]','events');
   await page.fill('#q','BULLETIN');
+  await page.getByRole('button',{name:'Search',exact:true}).click();
+  await page.waitForURL(url=>url.searchParams.get('category')==='events' && url.searchParams.get('q')==='BULLETIN');
+  assert.equal(await page.inputValue('select[name=category]'),'events');
   await page.click('.card');
   await page.locator('.article .prose strong').waitFor();
   assert.equal(await page.locator('.prose em').count(),0);
+  assert.equal(await page.locator('.prose').innerText(),preview);
   assert.equal(await page.locator('.cover').getAttribute('alt'),'Test mark');
   assert.match(await page.textContent('figcaption'),/Fixture/);
+  for (const width of [320,1440]) {
+    await page.setViewportSize({width,height:900});
+    await geometry(page);
+    await snap('published-'+width);
+  }
   await page.click('#back');
+  await page.waitForURL('**/news.html?*');
   await page.locator('.card').waitFor();
   assert.equal(await page.inputValue('#q'),'BULLETIN');
   await page.click('#clear');
+  await page.waitForURL('**/news.html');
   assert.equal(await page.inputValue('#q'),'');
-  const long = {...article,title:'X'.repeat(200),body:'https://example.invalid/'+'a'.repeat(500),excerpt:'Z'.repeat(300),publishedAt:admin.today};
-  assert.ok((await page.request.put(edit,{headers,data:long})).ok());
-  for (const url of ['/','/news.html','/article.html?slug='+article.slug,'/admin.html']) {
+  await page.goto(edit);
+  await page.fill('#id_title','X'.repeat(200));
+  await page.fill('#id_body','https://example.invalid/'+'a'.repeat(500));
+  await page.fill('#id_excerpt','Z'.repeat(300));
+  await approve();
+  for (const url of ['/','/news.html','/article.html?slug='+article.slug,edit,'/officers/news/']) {
     await page.goto(url);
-    await page.locator(url==='/'||url==='/news.html'?'.card':url==='/admin.html'?'#rows li':'.prose').first().waitFor();
+    await page.locator(url==='/'||url==='/news.html'?'.card':url==='/officers/news/'?'article':'.prose').first().waitFor();
     for (const [width,height] of sizes) {
       await page.setViewportSize({width,height});
       await geometry(page);
     }
   }
-  assert.ok((await page.request.delete(edit,{headers})).ok());
+  await archive(edit);
   assert.equal((await feed()).length,0);
-  assert.equal((await page.request.head(article.cover)).status(),404);
-  const fixtures = [1,2,3,4].map(i => ({...article,slug:'item-'+i,title:'Item '+i,
-    publishedAt:'2020-01-0'+i,featured:i===1,cover:i%2 ? article.cover : ''}));
-  for (const data of fixtures) {
-    assert.ok((await page.request.post('/api/admin/articles',{headers,data})).ok());
+  assert.equal((await reader.request.head(savedCover)).status(),404);
+  const fixtures = [];
+  for (const i of [1,2,3,4]) {
+    await page.goto('/officers/news/new/');
+    await page.fill('#id_title','Item '+i);
+    await page.fill('#id_body','Synthetic');
+    await page.fill('#id_publishedAt','2020-01-0'+i);
+    if (i===1) await page.check('#id_featured');
+    if (i%2) {
+      await page.setInputFiles('#id_image','assets/logo.png');
+      await page.fill('#id_alt','Fixture');
+      await page.fill('#id_credit','Fixture');
+    }
+    await approve();
+    fixtures.push(page.url());
     await page.goto('/');
     await page.locator('.card').first().waitFor();
-    assert.equal(await page.locator('.card').count(),Math.min(3,fixtures.indexOf(data)+1));
+    assert.equal(await page.locator('.card').count(),Math.min(3,i));
     await geometry(page);
   }
   assert.deepEqual(await page.locator('.card h3').allTextContents(),['Item 1','Item 4','Item 3']);
-  for(const item of fixtures) {
-    assert.ok((await page.request.delete('/api/admin/articles/'+item.slug,{headers})).ok());
+  for (const width of [320,1440]) {
+    await page.setViewportSize({width,height:900});
+    for (const route of ['/', '/news.html']) {
+      await page.goto(route);
+      await geometry(page);
+      await snap((route==='/'?'home':'archive')+'-stories-'+width);
+    }
   }
+  for(const url of fixtures) await archive(url);
   for (const url of ['/news.json','/server.py','/package.json','/node_modules/playwright/package.json']) {
     assert.equal((await page.request.get(url)).status(),404);
   }
+  console.log('Checking PDF review, download and withdrawal');
+  await page.goto('/officers/documents/new/');
+  for (const [key,value] of Object.entries({
+    slug:'fixture',title:'Synthetic guide',category:'Guides',issuer:'Fixture office',
+    source_url:'https://example.invalid/guide',summary:'Synthetic PDF review',
+    effective:today,review_due:'2099-12-31'
+  })) await page.fill('#id_'+key,value);
+  await page.selectOption('#id_audience','public');
+  await page.setInputFiles('#id_upload',{name:'test.pdf',mimeType:'application/pdf',buffer:pdf});
+  await page.getByText('Submit for review',{exact:true}).click();
+  await page.getByText('A different document manager must approve this version.').waitFor();
+  const reviewPath = await page.getByText(/Download PDF for review/).getAttribute('href');
+  const publicPath = reviewPath.replace('/officers/documents/','/resources/');
+  assert.equal((await reader.request.get(reviewPath)).status(),403);
+  assert.equal((await reader.request.get(publicPath)).status(),404);
+  await reviewer.goto(page.url());
+  assert.deepEqual(await (await reviewer.request.get(reviewPath)).body(),pdf);
+  await reviewer.getByText('Approve for public access').click();
+  await reviewer.getByText('Archive current version').waitFor();
+  await page.goto('/resources/fixture/');
+  await geometry(page);
+  await snap('approved-pdf');
+  assert.equal(await page.getByText(/Download PDF/).getAttribute('href'),publicPath);
+  const download = await reader.request.get(publicPath);
+  assert.equal(download.headers()['content-type'],'application/pdf');
+  assert.deepEqual(await download.body(),pdf);
+  await reviewer.getByText('Archive current version').click();
+  await reviewer.getByText('Archived',{exact:true}).waitFor();
+  assert.equal((await reader.request.head(publicPath)).status(),404);
+  await reader.close();
+  await page.goto('/officers/');
+  await page.locator('form[action="/officers/logout/"] button').click();
+  await page.waitForURL('**/officers/login/**');
   assert.equal((await page.request.get('/api/admin/news')).status(),401);
   console.log(browser.browserType().name(), 'checking script-free navigation');
-  const simple = await browser.newPage({baseURL:base,javaScriptEnabled:false,viewport:{width:320,height:640}});
+  const simple = await localPage({javaScriptEnabled:false,viewport:{width:320,height:640}});
   await simple.goto('/');
   assert.ok(await simple.isVisible('#navigation a'));
   await geometry(simple, false);
+  await checkHelp(simple,capture,reviewer);
   assert.deepEqual(errors,[]);
   console.log(browser.browserType().name(),browser.version(),'passed');
 }
-async function main() {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(),'midsa-test-'));
+async function checkHelp(simple,capture,reviewer) {
+  console.log('Checking script-free Help Desk');
+  simple.setDefaultTimeout(7500);
+  await simple.locator('#help a[href="/help/"]').click();
+  await simple.locator('#id_question').waitFor();
+  for (const width of [320, 1440]) {
+    await simple.setViewportSize({width, height: 850});
+    await geometry(simple, false);
+    if (capture) {
+      fs.mkdirSync('.qa', {recursive:true});
+      await simple.screenshot({path:capture+'/help-'+width+'.png', fullPage:true,caret:"initial"});
+    }
+  }
+  await simple.setViewportSize({width:320,height:640});
+  await simple.fill('#id_question','Synthetic missing topic');
+  const [answer] = await Promise.all([
+    simple.waitForResponse(r => r.url().endsWith('/help/') && r.request().method()==='POST'),
+    simple.click('button[value=ask]')
+  ]);
+  assert.equal(answer.status(),200);
+  await simple.locator('#answer').waitFor();
+  assert.ok(!simple.url().includes('Synthetic'));
+  await simple.locator('main a[href="/help/contact/"]').last().click();
+  await simple.locator('#id_summary').waitFor();
+  await geometry(simple, false);
+  await simple.fill('#id_summary','Synthetic browser question');
+  await simple.check('#id_consent');
+  await simple.locator('button[type=submit]').press('Enter');
+  const code = await simple.locator('main code').innerText();
+  assert.equal(code.length,43);
+  await geometry(simple, false);
+  await simple.goto('/help/status/');
+  await simple.fill('#reference',code);
+  await simple.press('#reference','Enter');
+  await simple.locator('#id_message').waitFor();
+  assert.ok(!simple.url().includes(code));
+  await geometry(simple, false);
+  await simple.fill('#id_message','Synthetic follow-up');
+  await simple.click('button[value=reply]');
+  await simple.getByText('Synthetic follow-up',{exact:true}).waitFor();
+  console.log('Checking private claim and officer reply');
+  await reviewer.goto('/officers/help/');
+  assert.equal(await reviewer.getByText('Synthetic browser question').count(),0);
+  await reviewer.click('button[value=claim]');
+  await reviewer.getByText('Synthetic follow-up',{exact:true}).waitFor();
+  assert.equal((await simple.request.get(reviewer.url())).status(),403);
+  await reviewer.fill('#id_message','Synthetic officer reply');
+  await reviewer.click('button[value=reply]');
+  await reviewer.getByText('Synthetic officer reply',{exact:true}).waitFor();
+  await simple.goto('/help/status/');
+  await simple.fill('#reference',code);
+  await simple.press('#reference','Enter');
+  await simple.getByText('Synthetic officer reply',{exact:true}).waitFor();
+  assert.ok(!simple.url().includes(code));
+  await geometry(simple,false);
+}
+async function checkBrowser(type) {
+  fs.mkdirSync('.qa',{recursive:true});
+  const tmp = fs.mkdtempSync(path.resolve('.qa','midsa-test-'));
   let server;
   try {
-    for(const file of fs.readdirSync('.').filter(n => /\.(html|css|js)$/.test(n)||n==='manage.py'||n==='server.py'||n==='assets'||n==='portal')) {
+    for(const file of fs.readdirSync('.').filter(n => /\.(html|css|js)$/.test(n)||n==='manage.py'||n==='server.py'||n==='assets'||['portal','resources','support'].includes(n))) {
       fs.cpSync(file,path.join(tmp,file),{recursive:true});
     }
-    const env = {...process.env,MIDSA_ADMIN_PASSWORD:password,MIDSA_DATA_DIR:path.join(tmp,'var')};
+    const env = {...process.env,MIDSA_DATA_DIR:path.join(tmp,'var')};
     require('node:child_process').execFileSync(process.env.PYTHON || 'python',
       ['-B','manage.py','migrate','--noinput'],{cwd:tmp,env});
+    require('node:child_process').execFileSync(process.env.PYTHON || 'python',
+      ['-B','manage.py','createsuperuser','--noinput','--username',username,'--email','synthetic@example.invalid'],
+      {cwd:tmp,env:{...env,DJANGO_SUPERUSER_PASSWORD:password}});
+    require('node:child_process').execFileSync(process.env.PYTHON || 'python',
+      ['-B','manage.py','shell','-c',
+       "import os; from django.contrib.auth.models import User, Group; " +
+       "u=User.objects.create_user('synthetic-reviewer',password=os.environ['FIXTURE_PASSWORD']); " +
+       "u.groups.add(Group.objects.get_or_create(name='news.publish')[0],Group.objects.get_or_create(name='documents.manage')[0],Group.objects.get_or_create(name='helpdesk.manage')[0]); from resources.tests import fixture_pdf; open('sample.pdf','wb').write(fixture_pdf())"],
+      {cwd:tmp,env:{...env,FIXTURE_PASSWORD:password}});
     const launch = 'import server,sys,threading; http=server.make_server("127.0.0.1",0); threading.Thread(target=http.serve_forever,daemon=True).start(); print(http.server_port,flush=True); sys.stdin.read(); http.shutdown(); http.server_close()';
     server = spawn(process.env.PYTHON || 'python',['-B','-c',launch],
       {cwd:tmp, env,stdio:['pipe','pipe','ignore']});
@@ -334,15 +401,17 @@ async function main() {
       server.once('exit',code => reject(new Error('Test server exited before startup with code '+code)));
       server.stdout.once('data',data => resolve(Number(data.toString())));
     });
-    const browsers = process.argv.includes('--all') ? [chromium,firefox,webkit] : [chromium];
-    for(const type of browsers) {
-      const browser = await type.launch(type===chromium ? {channel:'chrome'} : {});
-      try {await run(browser,'http://127.0.0.1:'+port,snapshot && type===chromium);}
-      finally {await browser.close();}
-    }
+    const browser = await type.launch(type===chromium ? {channel:'chrome'} : {});
+    try {await run(browser,'http://127.0.0.1:'+port,snapshot && type===chromium && '.qa/polish-screenshots',fs.readFileSync(path.join(tmp,'sample.pdf')));}
+    finally {await browser.close();}
   } finally {
     if(server && server.exitCode===null && server.pid) {server.stdin.end();await once(server,'exit');}
     fs.rmSync(tmp,{recursive:true,force:true,maxRetries:3});
   }
+}
+async function main() {
+  const browsers = process.argv.includes('--all') ? [chromium,webkit,firefox] :
+    process.argv.includes('--webkit') ? [webkit] : process.argv.includes('--firefox') ? [firefox] : [chromium];
+  for (const type of browsers) await checkBrowser(type);
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

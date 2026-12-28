@@ -9,12 +9,12 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
 ROOT_URLCONF = "portal.urls"
 TIME_ZONE = "Asia/Manila"
 USE_TZ = True
-INSTALLED_APPS = ["django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions", "portal"]
+INSTALLED_APPS = ["django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions", "portal", "resources", "support"]
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": DATA_DIR / "portal.sqlite3"}}
 TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True,
               "OPTIONS": {"context_processors": ["django.template.context_processors.request",
-                                                  "django.contrib.auth.context_processors.auth"]}}]
+                                                  "django.contrib.auth.context_processors.auth", "portal.officers.navigation"]}}]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -26,8 +26,31 @@ MIDDLEWARE = [
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5_000_000
 SESSION_COOKIE_AGE = 8 * 3600
 SESSION_COOKIE_SAMESITE = "Strict"
-LOGIN_URL = "/admin.html"
+LOGIN_URL = "/officers/login/"
 
 MEDIA_ROOT = DATA_DIR / "media"
 if DATA_DIR.is_relative_to((BASE_DIR / "assets").resolve()):
     raise ValueError("Keep MIDSA_DATA_DIR outside public assets.")
+
+LOGIN_REDIRECT_URL = "/officers/"
+LOGOUT_REDIRECT_URL = LOGIN_URL
+SESSION_COOKIE_HTTPONLY = True
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+CSRF_COOKIE_SAMESITE = "Strict"
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = os.environ.get("MIDSA_HTTPS") == "1"
+SECURE_SSL_REDIRECT = SESSION_COOKIE_SECURE
+SECURE_REFERRER_POLICY = "same-origin"
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation." + validator, "OPTIONS": options}
+    for validator, options in [
+        ("UserAttributeSimilarityValidator", {}),
+        ("MinimumLengthValidator", {"min_length": 12}),
+        ("CommonPasswordValidator", {}),
+        ("NumericPasswordValidator", {}),
+    ]
+]
+
+# Configure exact deployment hosts separately from the loopback development server.
+if os.environ.get("MIDSA_ALLOWED_HOSTS"):
+    ALLOWED_HOSTS = [host.strip() for host in os.environ["MIDSA_ALLOWED_HOSTS"].split(",") if host.strip()]
+MIDDLEWARE.insert(0, "portal.public.security_headers")
