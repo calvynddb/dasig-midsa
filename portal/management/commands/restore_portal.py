@@ -1,6 +1,7 @@
 import shutil
 import sqlite3
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
 from django.conf import settings
@@ -32,7 +33,7 @@ class Command(BaseCommand):
                 raise CommandError("Unsafe data directory.")
             if any(root.iterdir()) and not replace:
                 raise CommandError("Existing installation. Use --replace to retain it and restore.")
-            if any(p.name not in ("media", recovery.DATABASE) for p in root.iterdir()):
+            if any(p.name not in ("media", recovery.DATABASE, recovery.HOLD) for p in root.iterdir()):
                 raise CommandError("Data directory contains unexpected files.")
             with tempfile.TemporaryDirectory(dir=root.parent) as temp:
                 stage = Path(temp) / "restore"
@@ -40,7 +41,14 @@ class Command(BaseCommand):
                 for name in (recovery.DATABASE, "manifest.json"):
                     shutil.copyfile(backup / name, stage / name)
                 recovery.verify(stage)
+                # Same-version snapshots made before session cleanup can still contain logins.
+                with closing(sqlite3.connect(stage / recovery.DATABASE)) as dest:
+                    recovery.invalidate_access(dest)
                 (stage / "manifest.json").unlink()
+                (stage / recovery.HOLD).write_text(
+                    "Web access paused. Follow docs/RELEASE-13.md before removing this file.\n",
+                    encoding="utf8",
+                )
                 connections.close_all()
                 previous = root.with_name(root.name + timezone.now().strftime("-previous-%Y%m%d-%H%M%S-%f"))
                 root.rename(previous)
@@ -49,6 +57,6 @@ class Command(BaseCommand):
                 except OSError:
                     previous.rename(root)
                     raise
-            self.stdout.write(f"Restored. Previous directory: {previous}")
+            self.stdout.write(f"Restored under web hold. See docs/RELEASE-13.md. Previous directory: {previous}")
         except (OSError, sqlite3.Error, ValueError, KeyError, TypeError) as error:
             raise CommandError(f"Restore failed: {error}") from error

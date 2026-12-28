@@ -6,6 +6,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from django.apps import apps
 from django.conf import settings
 from django.core.management.base import CommandError
 from django.db.migrations.loader import MigrationLoader
@@ -13,10 +14,25 @@ from django.db.migrations.loader import MigrationLoader
 from .news import LOCAL
 
 DATABASE = "portal.sqlite3"
+HOLD = "RECOVERY-HOLD.txt"
 
 
 def database(path):
     return closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True))
+
+
+def check_migrations(conn):
+    migrations = conn.execute("SELECT app, name FROM django_migrations ORDER BY app, name").fetchall()
+    if migrations != sorted(MigrationLoader(None).disk_migrations):
+        raise CommandError("Migration state does not match this version of MIDSA.")
+    return migrations
+
+
+def invalidate_access(conn):
+    """Only call on a staged copy. A snapshot may predate a logout or revocation."""
+    with conn:
+        conn.execute("DELETE FROM django_session")
+        conn.execute("UPDATE portal_officerterm SET code_digest = '', code_until = NULL")
 
 
 def describe(path):
@@ -31,11 +47,39 @@ def inventory(root):
         if conn.execute("PRAGMA integrity_check").fetchall() != [("ok",)] or conn.execute(
                 "PRAGMA foreign_key_check").fetchone():
             raise CommandError("Database integrity check failed.")
-        migrations = conn.execute("SELECT app, name FROM django_migrations ORDER BY app, name").fetchall()
-        if set(migrations) != set(MigrationLoader(None).disk_migrations):
-            raise CommandError("Migration state does not match this version of MIDSA.")
-        counts = {table: conn.execute(f"SELECT count(*) FROM portal_{table}").fetchone()[0]
-                  for table in ("category", "article", "mediaasset")}
+        migrations = check_migrations(conn)
+        counts = {}
+        for app in ("portal", "resources", "support", "auth"):
+            for model in apps.get_app_config(app).get_models(include_auto_created=True):
+                table = model._meta.db_table
+                key = table.removeprefix("portal_")
+                counts[key] = conn.execute(f'SELECT count(*) FROM "{table}"').fetchone()[0]
+        if conn.execute("""
+                SELECT 1 FROM resources_resource r
+                JOIN resources_resourceversion v ON r.current_id = v.id
+                WHERE v.resource_id != r.id OR v.approved_at IS NULL OR v.approved_by_id IS NULL
+                LIMIT 1""").fetchone():
+            raise CommandError("Invalid current resource version or approval.")
+        for snapshot, name, slug in conn.execute("""
+                SELECT r.snapshot, m.file, a.slug FROM portal_articlerevision r
+                JOIN portal_article a ON a.id = r.article_id
+                LEFT JOIN portal_mediaasset m ON m.id = r.cover_id"""):
+            data = json.loads(snapshot)
+            if not isinstance(data, dict) or data.get("slug") != slug:
+                raise CommandError("Invalid article revision address.")
+            cover = data.get("cover", "")
+            if (not isinstance(cover, str) or (name and cover != "/uploads/" + Path(name).name)
+                    or (not name and cover.startswith("/uploads/"))):
+                raise CommandError("Invalid article revision cover.")
+        # Resource uploads live inside SQLite. Verify them against their recorded
+        # content digests before accepting even a structurally sound database.
+        for content, size, checksum, kind in conn.execute(
+                "SELECT content, size, checksum, file_format FROM resources_resourceversion"):
+            if content is None and not size and not checksum and not kind:
+                continue
+            if (kind not in ("txt", "pdf") or not size or not isinstance(content, bytes)
+                    or len(content) != size or hashlib.sha256(content).hexdigest() != checksum):
+                raise CommandError("Damaged resource attachment.")
         for name, size, checksum in conn.execute("SELECT file, size, checksum FROM portal_mediaasset"):
             if name != "covers/" + Path(name).name or not LOCAL.fullmatch("/uploads/" + Path(name).name):
                 raise CommandError("Invalid media path.")

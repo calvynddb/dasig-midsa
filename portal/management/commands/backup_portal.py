@@ -30,6 +30,8 @@ class Command(BaseCommand):
                 with recovery.database(settings.DATA_DIR / recovery.DATABASE) as source:
                     with closing(sqlite3.connect(stage / recovery.DATABASE)) as dest:
                         source.backup(dest)
+                        recovery.check_migrations(dest)
+                        recovery.invalidate_access(dest)
                 info = recovery.inventory(stage)
                 info["created"] = now.isoformat()
                 (stage / "manifest.json").write_text(json.dumps(info, indent=2), encoding="utf8")

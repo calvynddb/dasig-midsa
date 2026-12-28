@@ -24,7 +24,7 @@ class Command(BaseCommand):
             if not path.is_file() or path.is_symlink() or path.stat().st_mtime >= cutoff.timestamp():
                 continue
             asset = MediaAsset.objects.filter(file="covers/" + path.name).first()
-            if asset and (asset.created_at >= cutoff or asset.article_set.exists()):
+            if asset and (asset.created_at >= cutoff or asset.article_set.exists() or asset.revisions.exists()):
                 continue
             self.stdout.write(path.name)
             if apply:
