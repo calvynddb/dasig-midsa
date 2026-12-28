@@ -4,7 +4,10 @@ from datetime import date
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, transaction
+from django.http import JsonResponse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_safe
 from django.utils import timezone
 
 from .models import Article, Category, MediaAsset, validate_external_cover
@@ -98,3 +101,12 @@ def save(data, slug=None):
         if not slug and Article.objects.filter(slug=article.slug).exists():
             raise ValueError("That slug is already used.") from None
         raise
+
+
+@never_cache
+@require_safe
+def public_feed(request):
+    try:
+        return JsonResponse(feed())
+    except (DatabaseError, OSError):
+        return JsonResponse({"error": "Storage unavailable."}, status=503)

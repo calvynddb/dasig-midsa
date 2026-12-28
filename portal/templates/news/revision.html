@@ -1,0 +1,12 @@
+{% extends "workspace.html" %}
+{% block title %}Revision {{ revision.number }}{% endblock %}
+{% block content %}
+<a href="{% url 'news-editor' revision.article_id %}">Back to latest version</a>
+<h1>Version {{ revision.number }}</h1>
+<p>{{ revision.action }} · {{ revision.actor_name|default:"Original record" }} · {{ revision.created_at }}</p>
+{% include "news/preview.html" %}
+{% if edit %}<form method="post" action="{% url 'news-editor' revision.article_id %}">{% csrf_token %}
+<input type="hidden" name="version" value="{{ version }}"><input type="hidden" name="source" value="{{ revision.number }}">
+<p>Restoring creates a new private draft and keeps the existing approval unchanged.</p>
+<button name="action" value="restore">Restore as draft</button></form>{% endif %}
+{% endblock %}

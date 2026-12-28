@@ -1,0 +1,14 @@
+<article class="panel reading">
+<p class="meta">{{ current.category }} · {{ current.publishedAt }}{% if current.featured %} · Featured{% endif %}</p>
+<h2>{{ current.title }}</h2>
+{% if current.author %}<p>{{ current.author }}</p>{% endif %}
+{% if current.excerpt %}<p>{{ current.excerpt }}</p>{% endif %}
+{% if current.cover %}<figure>
+{% if local %}<img src="{{ current.cover }}" alt="{{ current.alt }}">
+{% else %}<p>External cover withheld from preview for privacy.</p><p>{{ current.cover }}</p>{% endif %}
+<figcaption>{{ current.caption }}{% if current.credit %} · {{ current.credit }}{% endif %}</figcaption>
+</figure>{% endif %}
+<div class="prose">{% for heading, parts in blocks %}
+{% if heading %}<h3>{{ heading }}</h3>{% else %}<p>{% for part, bold in parts %}{% if bold %}<strong>{{ part }}</strong>{% else %}{{ part|linebreaksbr }}{% endif %}{% endfor %}</p>{% endif %}
+{% endfor %}</div>
+</article>
