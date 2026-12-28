@@ -1,0 +1,31 @@
+{% extends "reading/base.html" %}
+{% block content %}
+<div class="wrap page">
+  <a id="back" href="/news.html{% if suffix %}?{{ suffix }}#results{% endif %}">← {% if suffix %}Back to results{% else %}All news{% endif %}</a>
+  <article id="article" class="article">
+    {% if status %}
+      <h1>{{ title }}</h1>
+      {% if status == 503 %}{% include "reading/retry.html" %}
+      {% else %}<p>Check the address or <a href="/news.html">search the news archive</a>.</p>{% endif %}
+    {% else %}
+      <a href="/news.html?category={{ story.category.slug|urlencode }}">{{ story.category.name }}</a>
+      <h1>{{ story.title }}</h1>
+      <p class="byline">{% if story.author %}By {{ story.author }} · {% endif %}<time datetime="{{ story.published_at|date:'Y-m-d' }}">{{ story.published_at|date:"F j, Y" }}</time></p>
+      {% if story.excerpt and story.excerpt != story.title and story.excerpt != story.body %}<p class="summary">{{ story.excerpt }}</p>{% endif %}
+      {% if story.image %}
+      <figure>
+        <img class="cover" src="{{ story.image }}" alt="{{ story.alt }}">
+        {% if story.caption or story.credit %}<figcaption>{{ story.caption }}{% if story.credit %} <span>Credit: {{ story.credit }}</span>{% endif %}</figcaption>{% endif %}
+      </figure>
+      {% endif %}
+      <div class="prose">{{ content|safe }}</div>
+    {% endif %}
+  </article>
+  {% if stories %}
+  <section id="more" aria-labelledby="related">
+    <h2 id="related">Related stories</h2>
+    <div class="news-grid">{% include "reading/cards.html" %}</div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
