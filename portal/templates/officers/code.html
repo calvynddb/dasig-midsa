@@ -1,0 +1,11 @@
+{% extends "officers/base.html" %}
+{% block title %}One-time code{% endblock %}
+{% block content %}
+<section class="auth card">
+  <h1>One-time code</h1>
+  <p>Verify the recipient and give <strong>{{ target.username }}</strong> this code privately. It expires in 30 minutes. No message was sent.</p>
+  <p><code>{{ code }}</code></p>
+  <p>Have them visit <a href="/officers/activate/">Set your password</a>. This code cannot be retrieved later. Issuing another code cancels this one.</p>
+  <a href="/officers/accounts/">Back to officer accounts</a>
+</section>
+{% endblock %}
