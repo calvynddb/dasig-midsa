@@ -72,11 +72,25 @@ node tools/branding.cjs "path/to/00 Branding"
 
 - [tools/branding.cjs](tools/branding.cjs) resizes the logo proportionally to 480px wide and saves [assets/logo.png](assets/logo.png). The mark retains its original colors.
 - [tools/fonts.cjs](tools/fonts.cjs) copies Latin variable WOFF2 files and the SIL Open Font License for [Manrope](assets/manrope-LICENSE.txt) and [Montserrat](assets/montserrat-LICENSE.txt). Both fonts load locally.
-- The mark sits above the wordmark in a solid blue center. The surrounding rectangles use tonal blues when no photographs are cleared. Nothing rotates, zooms or relies on scrolling.
+- The mark sits above the wordmark in a solid blue center. The surrounding rectangles use tonal blues when no photographs are cleared. Only the outer tiles flip. Use the lower-right button to pause or play. Scrolling the hero out of view or hiding the tab suspends playback without changing the button setting. With reduced motion or without JavaScript the mosaic stays still.
+- News links keep a fixed hit area while the inner sheet tilts for fine pointers. Supporting browsers animate same-origin page changes and match covers by article slug. Reduced motion disables these effects.
 - Home pairs a lead story with up to two smaller items. Phones stack them in reading order. Missing covers leave the headline, category and date visible.
 - About MIDSA uses the association’s supplied statement on scholar welfare, DOST-SEI, #PatriotScholar and MSU-IIT values. A review using Damir Sokolovsky’s [Unslop](https://heydamir.design/unslop) skill (CC BY 4.0) informed the single-blue palette, simple cover blocks and removal of decorative separators.
 - Phones keep the white header and the three links to News, Resources and Help Desk.
 - The supplied contacts are `midsa@g.msuiit.edu.ph` for general inquiries and `midsapartnerships@gmail.com` for partnerships. Confirm program descriptions and logo usage with MIDSA before release.
+
+#### Self-hosted motion assets
+
+The reading template loads GreenSock GSAP 3.15.1 core and ScrollTrigger under the [Standard No Charge license](https://gsap.com/standard-license/). The original copyright and license banners remain in both files. See the [GSAP documentation](https://gsap.com/docs/v3/) and [technical references at the supplied revision](https://github.com/greensock/gsap-skills/tree/aed9cfd3277740755f6bfc1155c7aa645403b760).
+
+To reproduce the pin, copy the following files byte for byte from the verified gsap 3.15.1 npm archive. Check each destination with PowerShell Get-FileHash (SHA-256). The reading template also pins SHA-384 subresource integrity. Git preserves exact line endings. Only these two script paths are added to portal/urls.py.
+
+| Archive path | Destination | SHA-256 |
+| --- | --- | --- |
+| package/dist/gsap.min.js | assets/gsap-3.15.1.min.js | 3D1BEA374AB1B703CC5C4105358EEC63C4465EFDC573931DC116E34A0A190C1B |
+| package/dist/ScrollTrigger.min.js | assets/ScrollTrigger-3.15.1.min.js | B5BB360661F478F0FF6FFA11500D8CE5E2B6AAF6F7288237CDCA3AAC9548035A |
+
+A single 14-second timeline drives four compact or eight desktop tiles. ScrollTrigger batches one-time entrances below the fold. Cards tilt inside fixed links. Page and cover transitions use native browser support. If the core fails to load, CSS supplies the flips and card motion. If only ScrollTrigger fails, content stays visible without entrances. No CDN or runtime package installation is needed.
 
 ### Public reading and image clearance
 

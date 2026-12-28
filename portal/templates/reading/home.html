@@ -2,9 +2,10 @@
 {% block content %}
   <section class="hero" aria-labelledby="identity">
     <div class="tiles" aria-hidden="true">
-      {% for photo in photos %}<i>{% if photo %}<img src="{{ photo }}" alt="">{% endif %}</i>{% endfor %}
-      <i></i><i></i><i></i><i></i>
+      {% for photo in photos %}<i><span>{% if photo %}<img src="{{ photo }}" alt="">{% endif %}</span></i>{% endfor %}
+      <i><span></span></i><i><span></span></i><i><span></span></i><i><span></span></i>
     </div>
+    <button class="motion" type="button" hidden aria-label="Pause tile animation" title="Pause tile animation"></button>
     <div class="identity">
       <img src="/assets/logo.png" width="480" height="418" alt="" fetchpriority="high">
       <h1 id="identity">MIDSA</h1>

@@ -4,7 +4,8 @@ from django.urls import include, path, re_path
 
 from . import editorial, editor_api, news, officer_auth, officers, public, reading
 
-ASSETS = ("officers.css", "site.css", "editor.css", "workspace.css", "workspace.js", "site.js")
+ASSETS = ("officers.css", "site.css", "editor.css", "workspace.css", "workspace.js", "site.js",
+          "assets/gsap-3.15.1.min.js", "assets/ScrollTrigger-3.15.1.min.js")
 urlpatterns = [
     path("", reading.page, {"section": reading.home}, name="home"),
     path("midsa.html", reading.page, {"section": reading.home}),

@@ -192,6 +192,14 @@ async function run(browser, base, capture, pdf) {
   const [article] = await feed();
   assert.equal(article.slug,'synthetic-bulletin');
   assert.equal(article.caption,'Caption');
+  await require('./motion.cjs')(await localPage({reducedMotion:'no-preference'}), geometry);
+  const phone = await localPage({viewport:{width:320,height:640},hasTouch:true,reducedMotion:'no-preference'});
+  await phone.goto('/');
+  await phone.tap('.motion');
+  assert.equal(await phone.evaluate(() => gsap.getById('mosaic').paused()),true);
+  await phone.tap('.motion');
+  await phone.waitForFunction(() => !gsap.getById('mosaic').paused());
+  await phone.close();
   assert.equal((await reader.request.get(savedCover)).status(),200);
   assert.equal((await feed()).length,1);
   for (const width of [320,1440]) {
@@ -312,6 +320,7 @@ async function run(browser, base, capture, pdf) {
   const simple = await localPage({javaScriptEnabled:false,viewport:{width:320,height:640}});
   await simple.goto('/');
   assert.ok(await simple.isVisible('#navigation a'));
+  assert.equal(await simple.isVisible('.motion'),false);
   await geometry(simple, false);
   await checkHelp(simple,capture,reviewer);
   assert.deepEqual(errors,[]);

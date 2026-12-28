@@ -1,10 +1,12 @@
 {% for item in stories %}
 <a class="card" href="/article.html?slug={{ item.slug|urlencode }}{% if suffix %}&amp;{{ suffix }}{% endif %}">
-  {% if item.image %}<img class="ph" src="{{ item.image }}" alt="{{ item.alt }}" width="640" height="400" {% if section != "archive" or not forloop.first %}loading="lazy"{% endif %}>{% endif %}
-  <div>
-    <div class="meta">{{ item.category.name }} <time datetime="{{ item.published_at|date:'Y-m-d' }}">{{ item.published_at|date:"M j, Y" }}</time></div>
-    {% if section == "archive" %}<h2>{{ item.title }}</h2>{% else %}<h3>{{ item.title }}</h3>{% endif %}
-    {% if item.excerpt %}<p>{{ item.excerpt }}</p>{% endif %}
+  <div class="sheet">
+    {% if item.image %}<img class="ph" src="{{ item.image }}" alt="{{ item.alt }}" width="640" height="400" {% if section != "archive" or not forloop.first %}loading="lazy"{% endif %}>{% endif %}
+    <div>
+      <div class="meta">{{ item.category.name }} <time datetime="{{ item.published_at|date:'Y-m-d' }}">{{ item.published_at|date:"M j, Y" }}</time></div>
+      {% if section == "archive" %}<h2>{{ item.title }}</h2>{% else %}<h3>{{ item.title }}</h3>{% endif %}
+      {% if item.excerpt %}<p>{{ item.excerpt }}</p>{% endif %}
+    </div>
   </div>
 </a>
 {% endfor %}

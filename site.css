@@ -180,15 +180,15 @@ figcaption{font-size:.9rem;margin-top:.5rem}
   background:var(--blue);color:white;text-align:center;min-height:clamp(30rem,62svh,42rem)
 }
 .tiles{position:absolute;inset:0;display:grid;grid-template:repeat(8,1fr)/repeat(12,1fr);z-index:-1}
-.tiles i{position:relative;background:#0054ae}
-.tiles i:nth-child(1){grid-area:1/1/4/4;background:#00499e}
-.tiles i:nth-child(2){grid-area:6/10/9/13;background:#00499e}
-.tiles i:nth-child(3){grid-area:1/9/3/12;background:#0878d8}
-.tiles i:nth-child(4){grid-area:7/2/9/5;background:#0878d8}
+.tiles i{position:relative;overflow:hidden;background:var(--face);--face:#0054ae}
+.tiles i:nth-child(1){grid-area:1/1/4/4;--face:#00499e}
+.tiles i:nth-child(2){grid-area:6/10/9/13;--face:#00499e}
+.tiles i:nth-child(3){grid-area:1/9/3/12;--face:#0878d8}
+.tiles i:nth-child(4){grid-area:7/2/9/5;--face:#0878d8}
 .tiles i:nth-child(5){grid-area:1/4/2/9}
 .tiles i:nth-child(6){grid-area:8/5/9/10}
-.tiles i:nth-child(7){grid-area:4/1/7/3;background:#107fdb}
-.tiles i:nth-child(8){grid-area:3/11/6/13;background:#107fdb}
+.tiles i:nth-child(7){grid-area:4/1/7/3;--face:#107fdb}
+.tiles i:nth-child(8){grid-area:3/11/6/13;--face:#107fdb}
 .tiles img{position:absolute;width:100%;height:100%;object-fit:cover;opacity:.56}
 .identity{width:48%;padding-block:clamp(5rem,10svh,7rem)}
 .identity img{width:clamp(9rem,14vw,13rem);margin:0 auto 1rem}
@@ -275,4 +275,68 @@ footer a{display:flex}
 @media(prefers-reduced-motion:no-preference){
   .quick a:after{transition:transform .16s ease}
   .quick a:is(:hover,:focus-visible):after{transform:translateX(.2rem)}
+}
+
+/* Each grid cell clips its own hinge. The identity is on a separate plane. */
+.motion{
+  position:absolute;right:.5rem;bottom:.375rem;width:44px;height:44px;display:grid;place-items:center;
+  color:white;background:#003977;border:1px solid currentColor;border-radius:50%
+}
+.motion:hover{background:white;color:var(--blue)}
+.motion::before{content:"";width:5px;height:15px;border-inline:4px solid}
+.paused .motion::before{width:0;height:0;border:8px solid transparent;border-left:12px solid;border-right:0;margin-left:3px}
+.sheet{display:flow-root;pointer-events:none;background:white}
+@media(prefers-reduced-motion:no-preference){
+  .moving .tiles i{background:#003977;perspective:48rem;--axis:0,1,0;--delay:0s;--reverse:#107fdb}
+  .moving .tiles i:nth-child(even){--axis:1,0,0;--reverse:#0878d8}
+  .moving .tiles i:nth-child(2){--delay:-3.3s}
+  .moving .tiles i:nth-child(3){--delay:-1.6s;--reverse:#00499e}
+  .moving .tiles i:nth-child(4){--delay:-5.42s;--reverse:#0054ae}
+  .moving .tiles i:nth-child(5){--delay:-3.57s}
+  .moving .tiles i:nth-child(6){--delay:-.28s}
+  .moving .tiles i:nth-child(7){--delay:-5.7s;--reverse:#00499e}
+  .moving .tiles i:nth-child(8){--delay:-1.9s;--reverse:#0054ae}
+  .moving .tiles span{
+    position:absolute;inset:0;transform-style:preserve-3d;
+  }
+  .moving:not(.sequenced) .tiles span{
+    animation:flip 14s cubic-bezier(.55,.05,.15,1) var(--delay) infinite
+  }
+  .moving .tiles span::before,.moving .tiles span::after,.moving .tiles img{
+    position:absolute;inset:0;backface-visibility:hidden
+  }
+  .moving .tiles span::before{content:"";background:var(--face)}
+  .moving .tiles img{transform:translateZ(.1px)}
+  .moving .tiles span::after{
+    content:"";background:linear-gradient(130deg,#ffffff12,transparent 65%),var(--reverse);
+    transform:rotate3d(var(--axis),180deg) translateZ(.1px)
+  }
+  .moving:is(.paused,.suspended) .tiles span{animation-play-state:paused}
+  @keyframes flip{
+    from{transform:rotate3d(var(--axis),0deg)}
+    7%,50%{transform:rotate3d(var(--axis),180deg)}
+    57%,100%{transform:rotate3d(var(--axis),360deg)}
+  }
+
+  @view-transition{navigation:auto}
+  .mast{view-transition-name:mast}
+  /* Incoming articles can paint before deferred scripts. Yield to a selected related card on exit. */
+  .shared-cover,body:not(:has(.shared-cover)) #article .cover{view-transition-name:story-cover}
+  ::view-transition-group(story-cover){animation-duration:.35s;animation-timing-function:cubic-bezier(.2,.7,.2,1)}
+  ::view-transition-old(story-cover),::view-transition-new(story-cover){height:100%;object-fit:cover}
+  ::view-transition-old(root){animation:page-out .19s ease-in both}
+  ::view-transition-new(root){animation:page-in .35s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes page-out{to{opacity:0;transform:translateY(-10px)}}
+  @keyframes page-in{from{opacity:0;transform:translateY(18px)}}
+
+  .sheet{transition:transform .18s ease-in-out,box-shadow .18s ease-in-out}
+  .card:focus-visible .sheet{transform:translateY(-3px);box-shadow:0 8px 16px #002b5424}
+  @media(hover:hover) and (pointer:fine){
+    .card:hover .sheet{
+      transform:perspective(80rem) translateZ(1rem) rotateX(var(--pitch,1deg)) rotateY(var(--yaw,-1deg));
+      box-shadow:0 4px 0 #dde8f2,0 16px 26px #002b5430
+    }
+  }
+  .card.tracking .sheet{transform:none;transition-property:box-shadow}
+  .card:active .sheet{transform:translateY(1px);box-shadow:0 3px 6px #002b5424}
 }
