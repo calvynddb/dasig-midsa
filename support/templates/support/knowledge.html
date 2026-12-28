@@ -1,0 +1,57 @@
+{% extends "support/base.html" %}
+{% block title %}Knowledge review{% endblock %}
+{% block content %}
+<h1>Knowledge review</h1>
+<p>Check the issuing office, version and passage against the public original. Keep personal details, case histories and restricted material out of every draft.</p>
+<details class="panel" {% if form.errors or previous %}open{% endif %}>
+  <summary>{% if previous %}Replace entry #{{ previous.pk }}{% else %}Add a question{% endif %}</summary>
+  <p>Another officer must review your draft. Approval of a replacement retires the previous entry immediately.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_div }}
+    <div class="actions"><button>Save draft</button><a href="/officers/help/knowledge/">Cancel</a></div>
+  </form>
+</details>
+{% for item in entries %}
+<article>
+  <h2>#{{ item.pk }} {{ item.question }}</h2>
+  <p><strong>{{ item.get_status_display }}</strong>
+    {% if not item.public %} &middot; Restricted{% endif %}
+    {% if item.expires_on <= today %} &middot; Expired{% elif item.effective_on > today %} &middot; Pending effective date{% endif %}
+    {% if item.replaces_id %} &middot; Replacement for #{{ item.replaces_id }}{% endif %}
+  </p>
+  <p class="passage">{{ item.passage }}</p>
+  <p>{{ item.title }} &middot; {{ item.authority }} &middot; {{ item.version }} &middot; {{ item.section }}</p>
+  <p>{{ item.url }}</p>
+  <p>Effective {{ item.effective_on }} &middot; Expires {{ item.expires_on }}</p>
+  <p class="muted">Steward {{ item.steward }}
+    {% if item.reviewer_id %} &middot; Approved by {{ item.reviewer }} on {{ item.approved_at }}{% endif %}
+    {% if item.withdrawn_by_id %} &middot; Withdrawn by {{ item.withdrawn_by }} on {{ item.withdrawn_at }}{% endif %}
+  </p>
+  <div class="actions">
+    {% if item.status == "draft" and item.public and item.expires_on > today %}
+      {% if item.steward_id == request.user.pk %}
+        <p>Waiting for another reviewer</p>
+      {% else %}
+        <form method="post" action="/officers/help/knowledge/{{ item.pk }}/approve/">
+          {% csrf_token %}<button>Approve entry #{{ item.pk }}</button>
+        </form>
+      {% endif %}
+    {% endif %}
+    {% if item.status == "approved" %}<a href="/officers/help/knowledge/{{ item.pk }}/replace/">Prepare replacement</a>{% endif %}
+    {% if item.status == "draft" or item.status == "approved" %}
+      <form method="post" action="/officers/help/knowledge/{{ item.pk }}/withdraw/">
+        {% csrf_token %}<button class="secondary">Withdraw entry #{{ item.pk }}</button>
+      </form>
+    {% endif %}
+  </div>
+</article>
+{% empty %}<p>No questions have been submitted for review.</p>{% endfor %}
+{% if entries.has_other_pages %}
+<nav class="actions" aria-label="Review pages">
+  {% if entries.has_previous %}<a href="?page={{ entries.previous_page_number }}">Previous</a>{% endif %}
+  Page {{ entries.number }} of {{ entries.paginator.num_pages }}
+  {% if entries.has_next %}<a href="?page={{ entries.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
