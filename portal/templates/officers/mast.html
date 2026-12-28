@@ -1,0 +1,24 @@
+<header class="editor-header">
+    <div class="wrap editor-header-inner">
+      <a class="editor-brand" href="/officers/"><img src="/assets/logo.png" width="44" height="38" alt="">MIDSA Officers</a>
+      <nav aria-label="Account">
+        {% if user.is_authenticated %}
+          <div class="officer-identity">{{ user.get_username }}<small>{{ officer_roles|join:", " }}</small></div>
+        {% endif %}
+        <a href="/">Public site</a>
+        {% if user.is_authenticated %}
+          <form method="post" action="/officers/logout/">{% csrf_token %}<button class="secondary">Sign out</button></form>
+        {% endif %}
+      </nav>
+    </div>
+    {% if user.is_authenticated %}
+      <div class="officer-nav">
+        <nav class="wrap" aria-label="Officer workspace">
+          <a href="/officers/"{% if request.path == "/officers/" %} aria-current="page"{% endif %}>Work queue</a>
+          {% for link in officer_links %}
+            <a href="{{ link.url }}"{% if request.path == link.url %} aria-current="page"{% endif %}>{{ link.label }}</a>
+          {% endfor %}
+        </nav>
+      </div>
+    {% endif %}
+  </header>

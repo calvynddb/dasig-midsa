@@ -1,0 +1,38 @@
+{% extends "officers/base.html" %}
+
+{% block content %}
+<div class="editor-heading">
+  <h1>Work queue</h1>
+  <form data-loading="Loading work queue…" id="refresh" action="/officers/" method="get">
+    <span role="status" aria-live="polite"></span>
+    <button class="secondary">Refresh queue</button>
+  </form>
+</div>
+<div class="queue card">
+  {% for link in officer_links %}
+    <section>
+      <h2>{{ link.label }}</h2>
+      <div>
+        {% if link.section == "news" %}
+          {% if link.unavailable %}
+            <p role="alert">News counts are unavailable. <a href="/officers/">Try again</a></p>
+          {% elif news_counts.review or news_counts.drafts or news_counts.scheduled %}
+            <a href="{{ link.url }}"><strong>{{ news_counts.drafts }}</strong> draft{{ news_counts.drafts|pluralize }} ·
+              <strong>{{ news_counts.review }}</strong> in review · <strong>{{ news_counts.scheduled }}</strong> scheduled</a>
+          {% else %}
+            <p>No drafts or scheduled stories.</p>
+          {% endif %}
+        {% elif link.unavailable %}
+          <p role="alert">Counts unavailable. <a href="/officers/">Try again</a></p>
+        {% else %}
+          <p>{{ link.summary }}</p>
+        {% endif %}
+      </div>
+      <a class="action" href="{{ link.url }}">{{ link.action }}&nbsp;<span aria-hidden="true">→</span></a>
+    </section>
+  {% empty %}
+    <section><h2>No assignments</h2><p>Ask an account administrator to check your roles.</p></section>
+  {% endfor %}
+</div>
+<script defer src="/workspace.js"></script>
+{% endblock %}
