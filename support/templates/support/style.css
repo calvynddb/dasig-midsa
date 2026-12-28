@@ -1,0 +1,39 @@
+.desk-head{border-bottom:1px solid var(--line)}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.25rem}
+.actions>*{min-width:0;max-width:100%}
+.actions a{display:inline-flex;align-items:center;min-height:44px}
+.desk-head>.actions{justify-content:space-between;padding-block:1rem}
+.desk{max-width:48rem;margin-block:var(--space)}
+.desk>*+*,.panel>*+*,form>*+*,article>*+*{margin-top:1rem}
+.desk h2{margin-top:2rem;font-size:clamp(1.4rem,4vw,2rem)}
+.desk h1{font-size:clamp(2rem,6vw,3.5rem)}
+.desk label,.desk legend{font-weight:750}
+.desk label{display:block}
+.desk input:not([type=checkbox],[type=radio],[type=hidden]),.desk select,.desk textarea{
+display:block;width:100%;border:1px solid var(--muted);border-radius:.25rem;background:white;padding:.65rem;margin-top:.3rem}
+.desk textarea{resize:vertical;min-height:7rem}
+.desk input[type=checkbox]{width:1.25rem;height:1.25rem;vertical-align:middle;accent-color:var(--blue)}
+.desk fieldset{min-width:0}
+.desk button{min-height:44px;padding:.55rem 1rem;border:1px solid var(--blue);border-radius:.25rem;font-weight:750}
+.desk button:not(.secondary){background:var(--blue);color:white}
+.desk button:hover{background:var(--ink);color:white}
+.panel{padding:clamp(1rem,4vw,1.75rem);background:var(--pale);border-left:4px solid var(--blue)}
+.panel>:first-child{margin-top:0}
+.muted,.helptext{color:var(--muted);font-size:.95rem}
+.errorlist,[role=alert]{color:#991d28;font-weight:700}
+.desk article,.desk details{border-top:1px solid var(--line);padding-block:1rem}
+.desk summary{cursor:pointer;font-weight:750;color:var(--blue);min-height:44px;padding-block:.6rem}
+.passage{white-space:pre-line;margin-bottom:.65rem}
+.desk pre,.desk code{white-space:pre-wrap;overflow-wrap:anywhere}
+.desk dd{margin-inline-start:0}
+.desk dt{font-weight:750}
+.desk [aria-invalid=true]{outline:2px solid #991d28}
+@media(max-width:32rem){.desk-head nav{gap:.25rem .85rem}.desk{margin-block:2rem}.actions .button,.actions button{width:100%}}
+.desk [aria-current=page]{color:var(--ink);text-decoration-thickness:.2em}
+.desk-links{border-bottom:1px solid #d5dee8;padding-block:.5rem}
+.desk-links a{text-decoration:none;border-bottom:3px solid transparent}
+.desk-links a:is(:hover,[aria-current]){border-color:currentColor}
+.desk-links+.desk{margin-top:clamp(1.75rem,4vw,3rem)}
+.desk details[open] summary{color:var(--ink)}
+.desk #answer{scroll-margin-block:1rem}
+.desk [role=status]{padding:.85rem 1rem;background:#edf5ff;border-left:3px solid var(--blue)}

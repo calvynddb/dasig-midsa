@@ -1,0 +1,51 @@
+{% extends "support/base.html" %}
+{% block content %}
+<h1>Help Desk</h1>
+<p>Search reviewed FAQs or ask for a matching passage. For personal questions, <a href="/help/contact/">ask an officer directly</a>.</p>
+<form class="panel" method="post" action="/help/">
+{% csrf_token %}
+<p id="privacy">Leave out names, IDs, grades, banking and medical details, and passwords. Questions stay out of the ticket queue.</p>
+{{ form.non_field_errors }}{{ form.action.errors }}
+{{ form.question.as_field_group }}
+<div class="actions">
+<button name="action" value="search">Search FAQs</button>
+<button name="action" value="ask" class="secondary">Ask the assistant</button>
+</div>
+<p class="muted">The assistant matches approved wording. It cannot check your records or decide eligibility.</p>
+</form>
+{% if action == "ask" %}
+<section aria-labelledby="answer">
+<h2 id="answer">Assistant response</h2>
+<p class="muted">{% if assisted %}AI relevance check · {% else %}Local matching · {% endif %}Reviewed sources only</p>
+{% if answer %}<article>{% include "support/citation.html" with source=answer %}</article>
+{% else %}<p role="status">{{ reason }}</p>{% endif %}
+{% if suggestions %}
+<h3>Related FAQ titles</h3>
+<ul>{% for title in suggestions %}<li>{{ title }}</li>{% endfor %}</ul>
+{% endif %}
+<p><a href="/help/">Browse all FAQs</a></p>
+</section>
+{% else %}
+<h2>{% if action %}Search results ({{ page.paginator.count }}){% else %}Frequently asked questions{% endif %}</h2>
+{% for source in page %}
+<details><summary>{{ source.question }}</summary>
+{% include "support/citation.html" %}
+</details>
+{% empty %}
+<p role="status">{% if action %}No reviewed FAQ matches those keywords. Try fewer words.{% else %}There are no current, approved FAQs to show yet.{% endif %}</p>
+{% endfor %}
+{% if page.has_other_pages %}
+<form method="{% if action %}post{% else %}get{% endif %}" class="actions" aria-label="FAQ pages">
+{% if action %}{% csrf_token %}<input type="hidden" name="action" value="search"><input type="hidden" name="question" value="{{ form.question.value }}">{% endif %}
+{% if page.has_previous %}<button name="page" value="{{ page.previous_page_number }}">Previous</button>{% endif %}
+<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<button name="page" value="{{ page.next_page_number }}">Next</button>{% endif %}
+</form>
+{% endif %}
+{% if action %}<a href="/help/">Clear search</a>{% endif %}
+{% endif %}
+<h2>Need a person?</h2>
+<p>Start a separate request. You choose what to share. There is no guaranteed response time.</p>
+<div class="actions"><a class="button" href="/help/contact/">Ask an officer</a>
+<a href="https://helpdesk.sei.dost.gov.ph/" rel="noreferrer">DOST-SEI Helpdesk</a></div>
+{% endblock %}

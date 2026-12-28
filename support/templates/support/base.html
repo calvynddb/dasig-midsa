@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="same-origin">
+<meta name="robots" content="noindex,nofollow">
+<title>{% block title %}Help Desk{% endblock %} · MIDSA</title>
+<link rel="icon" href="/assets/logo.png">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/help/style.css">
+{% if request.path|slice:":10" == "/officers/" %}
+<link rel="stylesheet" href="/editor.css">
+{% else %}
+<script defer src="/site.js"></script>
+{% endif %}
+</head>
+<body id="top">
+<a href="#main" class="skip">Skip to content</a>
+{% if request.path|slice:":10" == "/officers/" %}
+{% include "officers/mast.html" %}
+{% else %}
+{% include "mast.html" %}
+{% if request.path|slice:":6" == "/help/" %}
+<nav class="wrap actions desk-links" aria-label="Help Desk">
+<a href="/help/"{% if request.path == "/help/" %} aria-current="page"{% endif %}>Help Desk</a>
+<a href="/help/contact/"{% if request.path == "/help/contact/" %} aria-current="page"{% endif %}>Ask an officer</a>
+<a href="/help/status/"{% if request.path == "/help/status/" %} aria-current="page"{% endif %}>Check a request</a>
+</nav>
+{% endif %}
+{% endif %}
+<main class="wrap desk" id="main" tabindex="-1">{% block content %}{% endblock %}</main>
+{% include "footer.html" %}</body>
+</html>
