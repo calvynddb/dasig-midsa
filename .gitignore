@@ -7,3 +7,5 @@ uploads/
 .env
 .qa/
 var/
+
+var-previous-*/

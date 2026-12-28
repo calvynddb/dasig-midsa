@@ -10,7 +10,7 @@ Use one Django 5.2 project on Python 3.12. Keep the browser's existing HTML, CSS
 
 | Owner in portal/ | Routes and behavior |
 | --- | --- |
-| public.py and urls.py | Serve the exact public asset list and HTML shells. Preserve /, /midsa.html, /news.html, /article.html?slug=… and /admin.html. /about/ routes to the home section. |
+| public.py and urls.py | Check cover eligibility on GET and HEAD. Serve the exact public asset list and HTML shells. Preserve /, /midsa.html, /news.html, /article.html?slug=… and /admin.html. /about/ routes to the home section. |
 | news.py | Validate category, stable slug and calendar date. Public eligibility requires published status and a reached Asia/Manila date. Home, archive and story use the same feed and midsa-news.js renderer. |
 | resources.py and helpdesk.py | /resources/ and /help/ route to the corresponding sections until dedicated pages are ready. Expose only current public versions and approved questions through search. |
 | accounts.py and officers.py | /officers/ leads to the editor. Keep the legacy token adapter until individual accounts replace it. See the [method table](../README.md#api-and-data). No restricted data in page shells. |
@@ -21,7 +21,7 @@ Share site.css tokens for brand blue, text, spacing, fonts, focus and responsive
 
 ## Data and access contracts
 
-These are delivery targets. Until storage and account migration, only the legacy news and shared editor operations are available.
+These are delivery targets. Issue #3 stores current articles, categories and media in SQLite and private cover storage. The shared editor has no individual identity, so owner fields remain empty until #4. Revision history belongs to #8.
 
 | Records and relationships | Access |
 | --- | --- |

@@ -27,3 +27,7 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 5_000_000
 SESSION_COOKIE_AGE = 8 * 3600
 SESSION_COOKIE_SAMESITE = "Strict"
 LOGIN_URL = "/admin.html"
+
+MEDIA_ROOT = DATA_DIR / "media"
+if DATA_DIR.is_relative_to((BASE_DIR / "assets").resolve()):
+    raise ValueError("Keep MIDSA_DATA_DIR outside public assets.")
