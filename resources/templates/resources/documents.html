@@ -1,0 +1,27 @@
+{% extends "workspace.html" %}
+{% block title %}Documents{% endblock %}
+{% block content %}
+<h1>Documents</h1>
+<div class="actions"><a class="button" href="{% url 'document-new' %}">New document</a>
+<a href="{% url 'resource-library' %}">Public library</a></div>
+<form class="filters">
+  <label>Title, address or category <input type="search" name="q" value="{{ q }}" maxlength="150"></label>
+  <button>Search</button>{% if q %}<a href="{% url 'documents' %}">Clear</a>{% endif %}
+</form>
+<div class="stack">
+{% for v in page %}
+<article class="panel">
+  <h2><a href="{% url 'document-edit' v.resource.slug %}">{{ v.title }}</a></h2>
+  <p>{{ v.category }} · Version {{ v.number }} by {{ v.created_by }} · {{ v.get_audience_display }}</p>
+  {% if not v.approved_at %}<span class="badge">Awaiting approval</span>{% endif %}
+  {% with c=v.resource.current %}
+    {% if c %}<p>Approved version {{ c.number }} · {{ c.get_audience_display }} ·
+      {% if c.review_due <= today or c.expires and c.expires <= today %}Withdrawn from search. Submit an update.
+      {% else %}Review due {{ c.review_due }}{% endif %}</p>
+    {% elif v.approved_at %}<p>Archived</p>{% endif %}
+  {% endwith %}
+</article>
+{% empty %}<p>No documents found.</p>{% endfor %}
+</div>
+{% include "resources/pages.html" %}
+{% endblock %}
