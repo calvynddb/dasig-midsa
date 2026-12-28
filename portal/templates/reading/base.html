@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0065c7">
+  <title>{{ title }} | MIDSA</title>
+  {% if status %}
+  <meta name="robots" content="noindex">
+  {% else %}
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="{{ canonical }}">
+  <meta property="og:site_name" content="MIDSA">
+  <meta property="og:type" content="{% if story %}article{% else %}website{% endif %}">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:image" content="{{ share_image }}">
+  <meta property="og:image:alt" content="{% if story.image %}{{ story.alt }}{% else %}MIDSA{% endif %}">
+  <meta name="twitter:card" content="{% if story.image %}summary_large_image{% else %}summary{% endif %}">
+  {% endif %}
+  <link rel="icon" href="/assets/logo.png">
+  <link rel="preload" href="/assets/montserrat.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site.css">
+  <script defer src="/site.js"></script>
+</head>
+<body id="top" class="{% if section == 'article' %}detail{% else %}{{ section }}{% endif %}">
+<a class="skip" href="#main">Skip to content</a>
+{% include "mast.html" %}
+<main id="main" tabindex="-1">
+{% block content %}{% endblock %}
+</main>
+{% include "footer.html" %}
+</body>
+</html>

@@ -1,0 +1,74 @@
+{% extends "reading/base.html" %}
+{% block content %}
+  <section class="hero" aria-labelledby="identity">
+    <div class="tiles" aria-hidden="true">
+      {% for photo in photos %}<i>{% if photo %}<img src="{{ photo }}" alt="">{% endif %}</i>{% endfor %}
+      <i></i><i></i><i></i><i></i>
+    </div>
+    <div class="identity">
+      <img src="/assets/logo.png" width="480" height="418" alt="" fetchpriority="high">
+      <h1 id="identity">MIDSA</h1>
+      <p>MSU-IIT DOST Scholars’ Association</p>
+    </div>
+  </section>
+  <nav class="quick wrap" aria-label="Scholar shortcuts">
+    <a href="/news.html"><span>News<span class="archive-label"> archive</span></span></a>
+    <a href="/resources/">Resources</a>
+    <a href="/help/">Help Desk</a>
+  </nav>
+  <section id="featured" class="section wrap" aria-labelledby="news-title">
+    <div class="heading">
+      <h2 id="news-title">{% if stories.0.featured %}Featured{% else %}Latest{% endif %} news</h2>
+      <a class="arrow" href="/news.html">All news</a>
+    </div>
+    {% if status %}{% include "reading/retry.html" %}
+    {% elif stories %}<div id="stories">{% include "reading/cards.html" %}</div>
+    {% else %}{% include "reading/empty.html" %}{% endif %}
+  </section>
+  <section id="about" tabindex="-1" class="section wrap">
+    <h2>About MIDSA</h2>
+    <div>
+      <p class="intro">The <strong>MSU-IIT DOST Scholars’ Association (MIDSA)</strong> is a student-led organization committed to promoting the welfare of scholars through a variety of programs that foster academic excellence, personal growth, and leadership development.</p>
+      <p>Our initiatives are aligned with the goals of the DOST-SEI and embody the <strong>#PatriotScholar</strong> values of professional excellence, servant leadership, and social responsibility.</p>
+      <p>At the same time, they contribute to the realization of MSU-IIT’s core values of honor and excellence, service and compassion, and resilience and innovation.</p>
+      <div id="programs" tabindex="-1">
+        <h3>Programs</h3>
+        <details><summary>Academic support</summary><p>Scholars tutor each other and run group review sessions before exams.</p></details>
+        <details><summary>Community service</summary><p>Volunteers work with local communities to organize science activities and outreach visits.</p></details>
+        <details><summary>Scholar events</summary><p>Orientations, gatherings and talks bring scholars from different year levels together.</p></details>
+      </div>
+    </div>
+  </section>
+  <section id="join" tabindex="-1">
+    <div class="wrap split">
+      <h2>Partner with MIDSA</h2>
+      <div><p>Send us a proposal for a campus event or community project. Include your dates and how you’d like MIDSA to help.</p>
+        <a class="external" href="mailto:midsapartnerships@gmail.com">midsapartnerships@gmail.com</a>
+      </div>
+    </div>
+  </section>
+  <section id="help" tabindex="-1" class="section">
+    <div class="wrap">
+      <h2>Help Desk</h2><a class="external" href="/help/">Search FAQs or ask an officer</a>
+      <div class="split">
+        <div>
+          <h3>Campus life and MIDSA</h3>
+          <p>Ask about events, peer tutoring or volunteering. Please leave student numbers and private records out of your email.</p>
+          <a class="external" href="mailto:midsa@g.msuiit.edu.ph">Email MIDSA</a>
+        </div>
+        <div>
+          <h3>Scholarship concerns</h3>
+          <p>DOST-SEI handles questions about scholarship requirements and benefits.</p>
+          <a class="external" href="https://helpdesk.sei.dost.gov.ph/">DOST-SEI Helpdesk</a>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="resources" tabindex="-1" class="wrap split section">
+    <div><h2>Resources</h2><a class="external" href="/resources/">Browse documents</a></div>
+    <div>
+      <a class="resource" href="https://msuiit.edu.ph/offices/admissions/index.php">MSU-IIT Admissions, Scholarships and Grants</a>
+      <a class="resource" href="https://helpdesk.sei.dost.gov.ph/faqs?category=resources">DOST-SEI scholarship FAQs</a>
+    </div>
+  </section>
+{% endblock %}

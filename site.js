@@ -30,32 +30,13 @@ document.addEventListener('keydown', event => {
     menu.focus();
   }
 });
-document.querySelector('[data-year]').textContent = new Date().getFullYear();
 
-// Match a news tile to its article cover without delaying navigation for the feed.
-function transitionCover(cover, transition) {
-  if (!transition || !cover?.getClientRects().length) return;
-  cover.style.viewTransitionName = 'story-cover';
-  transition.finished.finally(() => cover.style.removeProperty('view-transition-name'));
+// A failed photo leaves the tonal tile or the text-only story intact.
+for (const image of document.querySelectorAll('.tiles img, .ph, .cover')) {
+  const fallback = () => {
+    if (image.alt && image.matches('.cover')) image.replaceWith(document.createTextNode(image.alt));
+    else image.hidden = true;
+  };
+  image.addEventListener('error', fallback, {once:true});
+  if (image.complete && !image.naturalWidth) fallback();
 }
-window.addEventListener('pageswap', event => {
-  if (!event.viewTransition || !event.activation) return;
-  const card = Array.from(document.querySelectorAll('a.card')).find(a => a.href === event.activation.entry.url);
-  transitionCover(card?.querySelector('.ph'), event.viewTransition);
-});
-window.addEventListener('pagereveal', event => {
-  transitionCover(document.querySelector('#article .cover'), event.viewTransition);
-});
-
-// Keep each link's hit area still while its printed face tilts toward the pointer.
-const headlines = document.querySelector('#featured, .headlines');
-const tilt = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
-headlines?.addEventListener('pointermove', event => {
-  const link = event.target.closest('.card');
-  if (!link || !tilt.matches || event.pointerType === 'touch') return;
-  const rect = link.getBoundingClientRect();
-  const x = (event.clientX - rect.left) / rect.width - .5;
-  const y = (event.clientY - rect.top) / rect.height - .5;
-  link.style.setProperty('--pitch', (y * 9).toFixed(2) + 'deg');
-  link.style.setProperty('--yaw', (-x * 9).toFixed(2) + 'deg');
-});
