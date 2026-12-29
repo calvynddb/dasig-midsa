@@ -1,6 +1,6 @@
 {% for item in stories %}
 <a class="card" href="/article.html?slug={{ item.slug|urlencode }}{% if suffix %}&amp;{{ suffix }}{% endif %}">
-  <div class="{% if demo %}edition{% else %}sheet{% endif %}">
+  <div class="{% if demo or item.image|slice:":8" == "/assets/" %}edition{% else %}sheet{% endif %}">
     <div class="story-heading">
       {% if section == "archive" %}<h2>{{ item.headline }}</h2>{% else %}<h3>{{ item.headline }}</h3>{% endif %}
       <div class="meta">{{ item.first_author|default:item.category.name }} <time datetime="{{ item.published_at|date:'Y-m-d' }}">{{ item.published_at|date:"M j, Y" }}</time></div>

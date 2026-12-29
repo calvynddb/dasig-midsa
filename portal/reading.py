@@ -24,6 +24,8 @@ SCHOLAR_TOTAL = sum(count for _, count in COHORTS)
 
 def picture(story):
     if story.cover_id:
+        if story.cover.file.name == f"covers/bulletin-{story.slug}.webp":
+            return f"/assets/{story.slug}.webp"
         return "/uploads/" + Path(story.cover.file.name).name
     return story.external_cover
 
@@ -67,7 +69,7 @@ def home(live, params):
         return dict(title="MIDSA Bulletin", path="/", stories=live[:4], highlights=PROGRAMS,
                     description="MIDSA Bulletin reports by event date.")
     entries = HighlightRevision.published().annotate(article_slug=HighlightRevision.live_slug()).select_related(
-        "cover").only("title", "description", "target", "article_id", "cover__file", "alt", "credit")
+        "cover").only("title", "description", "action", "target", "article_id", "cover__file", "alt", "credit")
     stories = summaries(live.order_by("-featured", "-published_at", "-id")[:4])
     return dict(title="MSU-IIT DOST Scholars’ Association", path="/",
                 description="MIDSA news, resources and help for MSU-IIT DOST scholars.",
@@ -150,6 +152,11 @@ def article(live, params):
         related = sorted((item for item in live if item != story), key=lambda item: item.category != story.category)
     else:
         story.image = picture(story)
+        if story.image.startswith("/assets/") and not story.second_id:
+            from .demo import catalog
+            original = next((item for item in catalog() if item.slug == story.slug), None)
+            if original:
+                story.hashtags, story.source = original.hashtags, original.source
         if story.second_id:
             story.second_image = "/uploads/" + Path(story.second.file.name).name
         story.headline = headline(story.title)

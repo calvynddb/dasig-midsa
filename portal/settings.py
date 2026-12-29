@@ -88,6 +88,9 @@ elif PRODUCTION:
     from .deployment import production_config
 
     SECRET_KEY, ALLOWED_HOSTS, DATABASES["default"] = production_config(os.environ)
+    TRANSACTION_POOL = DATABASES["default"]["PORT"] == 6543
+    if TRANSACTION_POOL:
+        MIDDLEWARE.insert(2, "portal.private_schema.pooled_requests")
     STORAGES = {"default": {"BACKEND": "portal.storage.PrivateCoverStorage"}}
     SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = True
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

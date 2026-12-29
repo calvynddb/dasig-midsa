@@ -1,4 +1,4 @@
-"""Read-only catalog. No ORM, stateful services or officer endpoints."""
+"""Bundled public catalog shared by the read-only demo and explicit release seed."""
 import json
 from datetime import date
 from pathlib import Path

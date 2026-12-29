@@ -2,7 +2,7 @@
 {% block content %}
 <div class="wrap page">
   <a id="back" href="/news.html{% if suffix %}?{{ suffix }}#results{% endif %}">← {% if suffix %}Back to results{% else %}All news{% endif %}</a>
-  <article id="article" class="article{% if demo %} edition-article{% endif %}">
+  <article id="article" class="article{% if story.source %} edition-article{% endif %}">
     {% if status %}
       <h1>{{ title }}</h1>
       {% if status == 503 %}{% include "reading/retry.html" %}
@@ -10,11 +10,11 @@
     {% else %}
       <h1>{{ story.headline }}</h1>
       <a class="topic" href="/news.html?category={{ story.category.slug|urlencode }}">{{ story.category.name }}</a>
-      <p class="byline">{% if story.author and not demo %}By {{ story.author }} · {% endif %}{% if demo %}Event date · {% endif %}<time datetime="{{ story.published_at|date:'Y-m-d' }}">{{ story.published_at|date:"F j, Y" }}</time></p>
-      {% if not demo and story.excerpt and story.excerpt != story.title and story.excerpt != story.body %}<p class="summary">{{ story.excerpt }}</p>{% endif %}
+      <p class="byline">{% if story.author and not story.source %}By {{ story.author }} · {% endif %}{% if story.source %}Event date · {% endif %}<time datetime="{{ story.published_at|date:'Y-m-d' }}">{{ story.published_at|date:"F j, Y" }}</time></p>
+      {% if not story.source and story.excerpt and story.excerpt != story.title and story.excerpt != story.body %}<p class="summary">{{ story.excerpt }}</p>{% endif %}
 
       <figure class="story-figure">
-        {% if demo %}
+        {% if story.source %}
         <a class="spread-link" href="{{ story.image }}">
           {% include "reading/cover.html" with entry=story full=True %}
           <span>Open full-size spread</span>
@@ -36,10 +36,10 @@
         {% else %}
         {% include "reading/cover.html" with entry=story full=True %}
         {% endif %}
-        {% if story.image and story.caption or story.image and story.credit %}<figcaption>{{ story.caption }}{% if story.credit %} <span>Credit: {{ story.credit }}</span>{% endif %}</figcaption>{% endif %}
+        {% if not story.source and story.image and story.caption or not story.source and story.image and story.credit %}<figcaption>{{ story.caption }}{% if story.credit %} <span>Credit: {{ story.credit }}</span>{% endif %}</figcaption>{% endif %}
       </figure>
       <div class="prose">{{ content|safe }}</div>
-      {% if demo %}
+      {% if story.source %}
       <div class="edition-credit">
         <p>{{ story.author }}</p>
         <p>{{ story.hashtags }}</p>

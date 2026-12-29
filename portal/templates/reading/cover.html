@@ -3,6 +3,6 @@
   <img class="{% if full %}cover{% else %}ph{% endif %}"
        src="{% if entry.image %}{{ entry.image }}{% else %}/assets/edition-{% if entry.pk|divisibleby:3 %}0{% elif entry.pk|add:1|divisibleby:3 %}1{% else %}2{% endif %}.webp{% endif %}"
        alt="{% if entry.image %}{{ entry.alt }}{% endif %}"
-       {% if demo %}width="2160" height="1080"{% elif not entry.image %}width="1600" height="900"{% endif %}
+       {% if demo or entry.image|slice:":8" == "/assets/" %}width="2160" height="1080"{% elif not entry.image %}width="1600" height="900"{% endif %}
        {% if not full and section != "archive" or not full and not forloop.first %}loading="lazy"{% endif %}>
 </div>

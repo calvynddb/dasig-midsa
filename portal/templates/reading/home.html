@@ -57,8 +57,8 @@
     <div class="program-grid">
       {% for entry in highlights %}
       <article{% if not entry.destination %} tabindex="0"{% endif %}>
-        <div class="print{% if demo %} program-placeholder{% endif %}">
-          {% if demo %}
+        <div class="print{% if demo or entry.action == "seed_public" %} program-placeholder{% endif %}">
+          {% if demo or entry.action == "seed_public" %}
           <img src="/assets/program-penguin.webp" width="736" height="414" alt="" draggable="false" loading="lazy">
           <h3 class="program-name"><a href="{{ entry.destination }}" aria-description="{{ entry.description }}">{{ entry.title }}</a></h3>
           <p aria-hidden="true">Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>

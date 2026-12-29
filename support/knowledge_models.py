@@ -3,7 +3,7 @@ import re
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import connections, models
 from django.utils import timezone
 
 
@@ -29,13 +29,18 @@ TEXT_FIELDS = ("question", "passage", "title", "authority", "version", "section"
 class Sources(models.QuerySet):
     def current(self):
         today = timezone.localdate()
+        link, unsafe = PUBLIC_LINK, UNSAFE
+        if connections[self.db].vendor == "postgresql":
+            # PostgreSQL ARE uses \y for word boundaries and cannot store NUL.
+            link = link.replace("(?ai)", "(?i)")
+            unsafe = unsafe.replace(r"\b", r"\y").replace(r"\x00", r"\x01")
         eligible = self.filter(
             status="approved", public=True, reviewer__isnull=False, approved_at__lte=timezone.now(),
             reviewed_on__lte=today, effective_on__lte=today, expires_on__gt=today,
-            withdrawn_at__isnull=True, withdrawn_by__isnull=True, url__regex=PUBLIC_LINK,
+            withdrawn_at__isnull=True, withdrawn_by__isnull=True, url__regex=link,
         ).exclude(steward=models.F("reviewer"))
         for name in TEXT_FIELDS:
-            eligible = eligible.filter(**{name + "__regex": r"\S"}).exclude(**{name + "__regex": UNSAFE})
+            eligible = eligible.filter(**{name + "__regex": r"\S"}).exclude(**{name + "__regex": unsafe})
         return eligible
 
 
