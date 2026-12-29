@@ -298,11 +298,11 @@ figcaption{font-size:.9rem;margin-top:.5rem}
   .shared-cover,body:not(:has(.shared-cover)) #article .cover{view-transition-name:story-cover}
   ::view-transition-group(story-cover){animation-duration:.35s;animation-timing-function:cubic-bezier(.2,.7,.2,1)}
   ::view-transition-old(story-cover),::view-transition-new(story-cover){height:100%;object-fit:cover}
-  /* Keep an opaque outgoing surface until the next document covers it. */
+  /* Keep both snapshots opaque. The sticky mast covers the leading edge. */
   ::view-transition-old(root){animation:none;mix-blend-mode:normal}
-  ::view-transition-new(root){animation:page-in .32s ease-out both;mix-blend-mode:normal}
-  @keyframes page-in{from{opacity:0}to{opacity:1}}
-  ::view-transition-group(mast){z-index:3}
+  ::view-transition-new(root){animation:page-in .22s ease-out both;mix-blend-mode:normal}
+  @keyframes page-in{from{transform:translateY(6px)}to{transform:none}}
+  ::view-transition-group(mast){z-index:3;animation-duration:0s}
   ::view-transition-old(mast){display:none}
   ::view-transition-new(mast){animation:none}
   .route-line{view-transition-name:var(--indicator)}
