@@ -42,7 +42,7 @@ if demo:
     from django.test import Client
     paths = [p for p in paths if not p.startswith("/workspace") and p not in ("/help/style.css", "/help/ask.js")]
     for item in catalog():
-        paths.extend(["/article.html?slug=" + item.slug, item.image, item.second_image])
+        paths.extend(["/article.html?slug=" + item.slug, item.image])
     client = Client(HTTP_HOST="preview.example", HTTP_X_FORWARDED_PROTO="https")
     for private in ("/api/news", "/api/admin/news", "/officers/", "/officers/login/", "/uploads/test.jpg"):
         assert client.get(private).status_code == 404
@@ -141,33 +141,49 @@ async function check(engine, width, reducedMotion) {
     if (!demo) {
       for (const path of ['/workspace.css','/help/style.css']) assert.ok(assets.has(path),path);
     } else {
-      assert.equal(await page.locator('#stories .card').count(),4);
-      await page.goto(origin + '/news.html');
-      const links = await page.locator('#grid .card').evaluateAll(nodes => nodes.map(a => a.href));
-      assert.equal(links.length,4);
-      const photos = new Set();
-      for (const link of links) {
-        await page.goto(link);
-        await page.waitForSelector('.panel-one img');
-        assert.equal(await page.locator('a[href^="https://www.facebook.com/"]').count(),1);
-        for (const panel of ['one','two']) {
-          if (panel === 'two') await page.locator('#first-panel').press('ArrowRight');
-          const image = page.locator('.panel-'+panel+' img');
-          assert.ok(await image.isVisible());
-          const src = await image.evaluate(async img => {
-            await img.decode();
-            const box = img.getBoundingClientRect();
-            if (img.src !== img.closest('a').href || img.naturalWidth < 580 ||
-                Math.abs(box.width-box.height)>1 || box.right > innerWidth ||
-                document.documentElement.scrollWidth > innerWidth || getComputedStyle(img).objectFit !== 'contain')
-              throw Error('Panel geometry or link failed '+img.src);
-            return img.src;
+      const reports = require('../portal/bulletin.json');
+      async function checkSpread(container, report) {
+        const image = container.locator('img').first();
+        await image.scrollIntoViewIfNeeded();
+        await image.evaluate(img => img.decode());
+        assert.equal(await image.getAttribute('src'),'/assets/'+report.slug+'.webp');
+        const valid = await container.evaluate(root => {
+          const img = root.querySelector('img');
+          const box = img.getBoundingClientRect();
+          const separate = [...root.querySelectorAll('h1,h2,h3,p,.meta')].every(el => {
+            const r = el.getBoundingClientRect();
+            return r.bottom <= box.top || r.top >= box.bottom || r.right <= box.left || r.left >= box.right;
           });
-          photos.add(src);
+          return separate && img.naturalWidth === 2160 && img.naturalHeight === 1080 &&
+            Math.abs(box.width - 2*box.height) < 1 && box.width > 0 && box.left >= 0 &&
+            box.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth &&
+            getComputedStyle(img).objectFit === 'contain';
+        });
+        assert.ok(valid, report.slug+' spread at '+width);
+      }
+      for (const grid of ['#stories','#grid']) {
+        if (grid === '#grid') await page.goto(origin+'/news.html');
+        const cards = page.locator(grid+' .card');
+        assert.equal(await cards.count(),4);
+        for (const card of await cards.all()) {
+          const slug = new URL(await card.getAttribute('href'),origin).searchParams.get('slug');
+          const report = reports.find(item => item.slug === slug);
+          assert.equal(await card.locator('p').textContent(),report.paragraphs[0]);
+          await checkSpread(card,report);
         }
       }
-      assert.equal(photos.size,8);
-      console.log(width,reducedMotion,'4 articles, 8 decoded square panels');
+      for (const report of reports) {
+        await page.goto(origin+'/article.html?slug='+report.slug);
+        const article = page.locator('#article');
+        await checkSpread(article,report);
+        assert.equal(await article.locator('h1').textContent(),report.title);
+        assert.deepEqual(await article.locator('.prose p').allTextContents(),report.paragraphs);
+        assert.deepEqual(await article.locator('.edition-credit p').allTextContents(),[report.byline,report.hashtags]);
+        assert.equal(await article.locator('.edition-credit a').getAttribute('href'),report.source);
+        assert.equal(await article.locator('.spread-link').getAttribute('href'),'/assets/'+report.slug+'.webp');
+        assert.equal(await article.locator('.summary,.bulletin').count(),0);
+      }
+      console.log(width,reducedMotion,'4 spreads, exact leads and full articles');
     }
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }

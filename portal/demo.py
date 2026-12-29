@@ -16,15 +16,15 @@ def catalog():
     reports = json.loads(Path(__file__).with_name("bulletin.json").read_text(encoding="utf-8-sig"))
     stories = []
     for report in reports:
-        images = ["/assets/" + photo[0] for photo in report["photos"]]
+        paragraphs = report["paragraphs"]
         title = report["title"]
         category = SimpleNamespace(name=report["category"], slug=slugify(report["category"]))
         stories.append(SimpleNamespace(
             slug=report["slug"], title=title, headline=headline(title), category=category,
-            author=report["authors"], source=report["source"], excerpt=report["excerpt"],
-            body=report["body"], published_at=date.fromisoformat(report["eventDate"]),
-            image=images[0], alt=f"MIDSA Bulletin, {title}, panel 1",
-            second_image=images[1] if len(images) > 1 else "", second_alt=f"{title}, panel 2",
+            author=report["byline"], source=report["source"], hashtags=report["hashtags"],
+            excerpt=paragraphs[0], body="\n\n".join(paragraphs),
+            published_at=date.fromisoformat(report["eventDate"]),
+            image=f"/assets/{report['slug']}.webp", alt=f"MIDSA Bulletin spread for {title}",
         ))
     return sorted(stories, key=lambda story: story.published_at, reverse=True)
 

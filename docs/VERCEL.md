@@ -10,7 +10,7 @@ For a separate demo project, use the root and Django preset above. Leave Build C
 
 Leave DATABASE_URL and MIDSA_PRODUCTION unset. Either a database URL or MIDSA_PRODUCTION=1 with demo mode stops startup. No signing secret, accounts, database service, seed job, migration, writable storage or media credentials are needed. The same server:application callable serves both modes.
 
-The demo reads portal/bulletin.json and the eight original JPEGs in assets on every release. The four reports are ordered and filtered by event date. Each article credits the supplied byline and links to the original Facebook source. Deploying the same files repeats the same catalog without inserts or updates. These images are public assets. Never bundle private uploads this way.
+The demo reads portal/bulletin.json and four joined WebP spreads in assets. The eight source JPEGs remain available alongside them. The four reports are ordered and filtered by event date. Each article credits the supplied byline and links to the original Facebook source. Deploying the same files repeats the same catalog without inserts or updates. These images are public assets. Never bundle private uploads this way.
 
 The demo has no persistence. Officer login, editing, uploads, sessions and both news APIs are absent. Help Desk and Resources provide information and links only. No questions, tickets or personal data can be submitted. Use the production instructions below only for a separate, authorized persistent installation.
 
