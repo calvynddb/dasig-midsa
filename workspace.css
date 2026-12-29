@@ -1,11 +1,11 @@
 .workspace{background:#f4f7fb;min-height:100vh}
-.workspace header{background:white;border-bottom:1px solid #d5dee8}
+.workspace .editor-header{background:white;border-bottom:1px solid #d5dee8}
 .workspace .workspace-brand{display:flex;align-items:center;gap:.6rem;margin-right:auto;font:800 1.3rem var(--display);text-decoration:none;color:var(--ink)}
-.workspace nav{padding-block:.8rem}
-.workspace nav a{display:inline-flex;align-items:center;min-height:44px}
-.workspace main{max-width:62rem;padding-block:clamp(2rem,6vw,4rem) 6rem}
+.workspace main nav{padding-block:.8rem}
+.workspace main nav a{display:inline-flex;align-items:center;min-height:44px}
+.workspace main{max-width:62rem;padding-block:clamp(2rem,6vw,4rem) clamp(2.5rem,6vw,4rem)}
 .workspace h1{font-size:clamp(2rem,5vw,3.2rem)}
-.workspace h2{font-size:clamp(1.35rem,3vw,1.85rem)}
+.workspace main h2{font-size:clamp(1.35rem,3vw,1.85rem)}
 .workspace .stack,.workspace form:not(.actions,.filters){display:grid;grid-template-columns:minmax(0,1fr);gap:1.25rem}
 .workspace .panel{background:white;padding:clamp(1rem,3vw,2rem);border:1px solid #d5dee8;border-radius:.45rem}
 .workspace .panel>*+*{margin-top:.8rem}
@@ -18,9 +18,9 @@
 .workspace :disabled{background:#edf1f5!important;opacity:1}
 .workspace label,.workspace summary{font-weight:750}
 .workspace summary{cursor:pointer;min-height:44px}
-.workspace button{border-radius:.25rem;padding:.6rem 1rem;min-height:44px;font-weight:750;border:1px solid var(--blue)}
-.workspace button:not(.secondary){background:var(--blue);color:white}
-.workspace :is(button,.button):hover{background:#004c97;color:white}
+.workspace main button{border-radius:.25rem;padding:.6rem 1rem;min-height:44px;font-weight:750;border:1px solid var(--blue)}
+.workspace main button:not(.secondary){background:var(--blue);color:white}
+.workspace main :is(button,.button):hover{background:#004c97;color:white}
 .workspace .badge{display:inline-block;border-radius:.25rem;color:#064c91;background:#e5f2ff;padding:.2rem .6rem;font-weight:800;text-transform:capitalize}
 .workspace .helptext,.workspace main small,.workspace figcaption{display:block;font-size:.94rem;color:var(--muted)}
 .workspace .errorlist,.workspace [role=alert]{color:#95210d;font-weight:700}
@@ -41,3 +41,44 @@
 .workspace textarea{resize:vertical}
 .workspace .actions details[open]{padding:.75rem;border:1px solid #b94e3a;border-radius:.3rem}
 .workspace button[value=archive]:not(.secondary){background:#932d22;border-color:#932d22}
+
+/* Public resources */
+.workspace .resource-detail>p{max-width:70ch}
+.workspace .resource-detail .meta{font-size:.9rem}
+.workspace .resource-detail .actions a,.workspace .resource-link{display:inline-flex;align-items:center;min-height:44px;max-width:100%}
+.workspace .library-status{padding:.85rem 1rem;background:#edf5ff;border-left:3px solid var(--blue)}
+.workspace .library-filters a{display:inline-flex;align-items:center;min-height:3rem}
+.workspace .library-list article{padding-block:1.25rem}
+.workspace .library-list article+article{border-top:1px solid #c9d6e4}
+.workspace .library-list article:first-child{padding-top:0}
+.workspace .library-list h2{font-size:clamp(1.25rem,2.4vw,1.5rem);line-height:1.25}
+.workspace .library-list h2+p{max-width:70ch;margin-top:.5rem}
+.workspace .library-category{font-weight:750;color:var(--muted);font-size:.9rem}
+.workspace article .library-category{margin-bottom:.5rem}
+.workspace .library-meta{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;margin-top:.5rem;font-size:.9rem;font-variant-numeric:tabular-nums;color:#44566b}
+.workspace .library-meta span{min-width:0}
+
+/* Officer tools only. Public resource pages share this stylesheet. */
+.workspace .editor-header~main{max-width:68rem;align-content:start}
+.workspace .editor-header~main>.actions:has(h1){gap:.75rem 1.25rem}
+.workspace .editor-header~main>.actions h1{margin-right:auto}
+.workspace .editor-header~main>.filters{
+  padding:clamp(1rem,2.5vw,1.75rem);border:0;border-top:3px solid var(--blue);background:#edf6ff;gap:1rem
+}
+.workspace .editor-header~main>.filters button{min-height:48px;padding-inline:1.75rem}
+.workspace .editor-header~main .panel{border:none;border-radius:0;border-top:1px solid #b6cde4;padding-inline:0}
+.workspace .editor-header~main .badge{color:var(--blue);border-radius:.12rem}
+.workspace .editor-header~main :is(.news-row,.document-row):is(:hover,:focus-within){background:#f3f9ff}
+.workspace .editor-header~main .document-form legend{font-weight:800;color:var(--blue);font-size:1.45rem;letter-spacing:-.04em}
+.workspace .editor-header~main .document-back::before{content:"←";margin-right:.5rem}
+.workspace .editor-header~main>a{display:inline-flex;align-items:center;min-height:44px;justify-self:start}
+@media(min-width:56rem){
+  .workspace .editor-header~main .document-form{grid-template-columns:minmax(0,3fr) minmax(0,2fr);column-gap:3rem}
+  .workspace .editor-header~main .document-form>*{grid-column:1/-1}
+  .workspace .editor-header~main .document-form fieldset:first-of-type{grid-column:1}
+  .workspace .editor-header~main .document-form fieldset:nth-of-type(2){grid-column:2;margin-top:0;align-content:start;grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:36rem){
+  .workspace .editor-header~main>.actions h1{width:100%}
+  .workspace .editor-header~main>.filters>*{width:100%}
+}

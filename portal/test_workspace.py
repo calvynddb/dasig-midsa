@@ -34,6 +34,24 @@ class WorkspaceTests(TestCase):
         for section in ("documents", "help", "accounts"):
             self.assertNotContains(page, f"/officers/{section}/")
 
+    @patch("portal.officers.summary", return_value=("12 awaiting approval · 0 overdue", True))
+    def test_active_work_precedes_quiet_desks_without_reordering_navigation(self, summary):
+        self.sign_in("news.edit", "documents.manage")
+        page = self.client.get("/officers/")
+        self.assertEqual(page.context["queue"][0]["section"], "documents")
+        self.assertEqual(page.context["officer_links"][0]["section"], "news")
+        self.assertContains(page, "12 awaiting approval")
+        self.assertContains(page, 'aria-controls="officer-sections"')
+
+    @patch("portal.officers._news_summary", return_value={"drafts": 1, "review": 0, "scheduled": 0})
+    def test_single_draft_has_one_queue_action(self, summary):
+        self.sign_in("news.publish")
+        page = self.client.get("/officers/")
+        self.assertContains(page, "<strong>1 draft</strong>")
+        self.assertContains(page, "Review drafts", count=1)
+        # One navigation link and one queue action.
+        self.assertContains(page, 'href="/officers/news/"', count=2)
+
     def test_publisher_shared_queue_respects_local_date(self):
         self.sign_in("news.publish")
         today = timezone.localdate()

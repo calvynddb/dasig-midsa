@@ -1,24 +1,27 @@
 <header class="editor-header">
-    <div class="wrap editor-header-inner">
-      <a class="editor-brand" href="/officers/"><img src="/assets/logo.png" width="44" height="38" alt="">MIDSA Officers</a>
-      <nav aria-label="Account">
-        {% if user.is_authenticated %}
-          <div class="officer-identity">{{ user.get_username }}<small>{{ officer_roles|join:", " }}</small></div>
-        {% endif %}
-        <a href="/">Public site</a>
-        {% if user.is_authenticated %}
-          <form method="post" action="/officers/logout/">{% csrf_token %}<button class="secondary">Sign out</button></form>
-        {% endif %}
-      </nav>
-    </div>
+  <nav class="wrap editor-header-inner" aria-label="Account">
+    <a class="editor-brand" href="/officers/"><span class="officer-mark">midsa</span> <span class="officer-label">Officers</span></a>
     {% if user.is_authenticated %}
-      <div class="officer-nav">
-        <nav class="wrap" aria-label="Officer workspace">
+      <div class="officer-identity">{{ user.get_username }}<small>{{ officer_roles|join:", " }}</small></div>
+    {% endif %}
+    <a class="officer-public" href="/">Public site</a>
+    {% if user.is_authenticated %}
+      <form method="post" action="/officers/logout/">{% csrf_token %}<button class="secondary">Sign out</button></form>
+    {% endif %}
+  </nav>
+  {% if user.is_authenticated %}
+    <div class="officer-nav">
+      <div class="wrap">
+        <button class="secondary officer-toggle" type="button" aria-expanded="false" aria-controls="officer-sections" hidden>
+          <span>Sections</span> {{ officer_section.label|default:"Work queue" }}
+        </button>
+        <nav id="officer-sections" aria-label="Officer workspace">
           <a href="/officers/"{% if request.path == "/officers/" %} aria-current="page"{% endif %}>Work queue</a>
           {% for link in officer_links %}
-            <a href="{{ link.url }}"{% if request.path == link.url %} aria-current="page"{% endif %}>{{ link.label }}</a>
+            <a href="{{ link.url }}"{% if link.current %} aria-current="{% if request.path == link.url %}page{% else %}location{% endif %}"{% endif %}>{{ link.label }}</a>
           {% endfor %}
         </nav>
       </div>
-    {% endif %}
-  </header>
+    </div>
+  {% endif %}
+</header>

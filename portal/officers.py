@@ -39,7 +39,11 @@ def navigation(request):
         add("help/knowledge", "Knowledge base", "Review answers and sources")
     if has_capability(request, "accounts.manage"):
         add("accounts", "Administration", "Manage officer access")
-    return {"officer_links": links, "officer_roles": roles}
+    # Knowledge URLs are nested under Help. Mark only the most specific desk.
+    current = next((link for link in reversed(links) if request.path.startswith(link["url"])), None)
+    if current:
+        current["current"] = True
+    return {"officer_links": links, "officer_roles": roles, "officer_section": current}
 
 
 def _news_summary():
@@ -57,16 +61,18 @@ def summary(section, user):
         pending = Resource.objects.annotate(latest=Subquery(newest.values("pk")[:1])).filter(
             latest__in=ResourceVersion.objects.filter(approved_at=None).values("pk"))
         due = Resource.objects.filter(current__review_due__lte=timezone.localdate())
-        return f"{pending.count()} awaiting approval · {due.count()} overdue"
+        waiting, overdue = pending.count(), due.count()
+        return f"{waiting} awaiting approval · {overdue} overdue", bool(waiting or overdue)
     if section == "help":
         active = Ticket.objects.filter(expires_at__gt=timezone.now()).exclude(status="Resolved")
-        return f"{active.filter(assignee=user).count()} assigned to you · {active.filter(available()).count()} unclaimed"
+        assigned, unclaimed = active.filter(assignee=user).count(), active.filter(available()).count()
+        return f"{assigned} assigned to you · {unclaimed} unclaimed", bool(assigned or unclaimed)
     if section == "help/knowledge":
         drafts = Source.objects.filter(status="draft").count()
-        return f"{drafts} awaiting review · {Source.objects.current().count()} current"
+        return f"{drafts} awaiting review · {Source.objects.current().count()} current", bool(drafts)
     if section == "accounts":
         active = OfficerTerm.objects.filter(user__is_active=True, ends_on__gte=timezone.localdate())
-        return f"{active.count()} active terms"
+        return f"{active.count()} active terms", False
 
 
 @officer_required()
@@ -76,11 +82,16 @@ def workspace(request):
     for link in context["officer_links"]:
         try:
             if link["section"] == "news":
-                context["news_counts"] = _news_summary()
+                counts = context["news_counts"] = _news_summary()
+                link["pending"] = bool(counts["drafts"] or counts["review"])
+                if counts["drafts"] and not counts["scheduled"] and has_capability(request, "news.publish"):
+                    link["action"] = "Review drafts"
             else:
-                link["summary"] = summary(link["section"], request.user)
+                link["summary"], link["pending"] = summary(link["section"], request.user)
         except DatabaseError:
             link["unavailable"] = True
+    # Keep navigation order stable even as work changes.
+    context["queue"] = sorted(context["officer_links"], key=lambda link: not link.get("pending"))
     return render(request, "officers/workspace.html", context)
 
 

@@ -1,10 +1,9 @@
 .editor-header{background:white;border-top:4px solid var(--blue);border-bottom:1px solid #d5dee8}
 .editor-header-inner,.editor-header nav,.editor-heading{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
 .editor-header-inner,.editor-heading{justify-content:space-between}
-.editor-header-inner{padding-block:.8rem}
+.editor-header-inner{padding-block:.8rem}.editor-header .editor-brand{margin-right:auto;padding-block:0}
 .editor-header nav a{display:inline-flex;align-items:center;min-height:44px;padding-block:.45rem}
 .editor-brand{display:inline-flex;align-items:center;gap:.55rem;color:var(--blue);font:800 1.25rem var(--display);letter-spacing:-.035em;text-decoration:none}
-.editor-brand img{flex:none;object-fit:contain}
 .editor-heading{margin-block-end:1.5rem}
 .officer-identity{font-weight:750;overflow-wrap:anywhere;max-width:min(100%,24rem)}
 .officer-identity small{display:block;color:var(--muted);font-weight:500}
@@ -14,4 +13,118 @@
 .officer-nav a:is(:hover,[aria-current]){color:var(--blue);border-color:currentColor}
 .editor-header button{min-height:44px;padding:.5rem 1rem;font-weight:750;border:1px solid var(--blue);border-radius:.25rem}
 .editor-header button:hover{color:white;background:var(--blue)}
-@media(max-width:36rem){.officer-nav nav{column-gap:1rem}.editor-header-inner{gap:.35rem}}
+.editor-header .officer-toggle{
+  display:flex;align-items:center;gap:.75rem;width:100%;padding:.4rem 0;
+  border:0;background:white;color:var(--blue);text-align:left;
+}
+.officer-toggle span{margin-right:auto}
+.officer-toggle::after{
+  content:"";width:.45rem;height:.45rem;flex:none;border:solid currentColor;
+  border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 .4rem .25rem 0;
+}
+.officer-toggle[aria-expanded=true]::after{transform:rotate(225deg);margin-block:.25rem 0}
+.editor-header .officer-toggle:hover{background:transparent;color:var(--ink)}
+@media(max-width:48rem){
+  .editor-header .editor-header-inner{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25rem .5rem;padding-block:.25rem;
+  }
+  .editor-header .editor-brand{font-size:1rem;gap:.375rem}
+  .officer-public{grid-area:1/2;justify-self:end}
+  .officer-identity{font-size:.9375rem;line-height:1.35}
+  .officer-identity small{font-size:.875rem}
+  .editor-header-inner form{justify-self:end}
+  .editor-header button.secondary:not(.officer-toggle){padding:.35rem .75rem}
+  .officer-nav nav{gap:.25rem 1rem;padding-bottom:.75rem}
+}
+
+@media(forced-colors:active){
+  .officer-nav a{border-bottom:0}
+  .officer-nav a[aria-current]{text-decoration:underline;text-decoration-thickness:3px}
+}
+
+/* Document list and review form */
+.document-actions a,.document-search a,.document-back{display:inline-flex;align-items:center;min-height:44px}
+.document-back{justify-self:start}
+.document-search a{min-height:3rem}
+.document-list{background:white;border-block:1px solid #c9d6e4}
+.document-row{display:grid;gap:.35rem 1.5rem;padding:1.25rem;align-items:center}
+.document-row+.document-row{border-top:1px solid #c9d6e4}
+.workspace .document-row h2{font-size:clamp(1.25rem,2vw,1.5rem);line-height:1.25}
+.document-row h2 a{display:inline-flex;align-items:center;min-height:44px;padding-block:.45rem}
+.document-row p{font-size:.94rem}
+.document-row p+p{margin-top:.25rem}
+.document-row .document-author{color:var(--muted)}
+.document-row time{display:inline-block;font-variant-numeric:tabular-nums;font-weight:750}
+.document-withdrawn{color:#95210d;font-weight:750}
+@media(min-width:46rem){
+  .document-row{grid-template-columns:minmax(0,1fr) 12rem}
+  .document-row time{display:block}
+}
+.workspace .document-form{gap:1rem}
+.document-form fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;margin:0;padding:0;border:none}
+.document-form fieldset+fieldset{margin-top:.5rem}
+.document-form legend{width:100%;padding:0 0 .5rem;border-bottom:1px solid #c9d6e4;margin-bottom:1rem;font:650 1.25rem/1.3 var(--display)}
+.workspace .document-form :is(input,select){min-height:3.125rem}
+.workspace .document-form textarea{height:10rem;resize:vertical}
+.document-form .errorlist{list-style:none;padding:0;margin:.25rem 0}
+.document-form .document-submit{justify-self:start}
+.document-form .audience-note{display:none}
+.document-form:has([name=audience] option[value=public]:checked) .audience-public,
+.document-form:has([name=audience] option[value=restricted]:checked) .audience-restricted{display:block}
+@media(min-width:46rem){
+  .document-form .document-dates{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .document-dates>div:first-of-type{grid-column:1/-1}
+}
+
+.workspace .news-filters :is(input,select,button,.actions a){height:3rem;min-height:48px}
+.news-filters .actions a{display:inline-flex;align-items:center;padding-inline:.25rem}
+.workspace .news-row{display:grid;grid-template-columns:7rem minmax(0,1fr) auto;align-items:start;gap:.5rem 1rem;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.workspace .news-row>*{margin-top:0}
+.workspace .news-row .badge{justify-self:start;font-weight:600}
+.workspace .news-row .badge:is([data-stage=draft],[data-stage=archived]){background:#edf1f5;color:#44566b}
+.workspace .news-row .badge[data-stage=review]{border:1px solid currentColor;font-weight:800}
+.news-row .news-update{font-size:.94rem;color:var(--muted);text-align:right;max-width:16rem}
+@media(max-width:48rem){
+  .workspace .news-row{grid-template-columns:minmax(0,1fr)}
+  .news-row .news-update{text-align:left;max-width:none}
+}
+
+.workspace .news-row h2{text-wrap:balance;overflow-wrap:anywhere}
+
+/* Shared officer edition */
+body:has(>.editor-header){display:flex;flex-direction:column;min-height:100vh;background:white;color:var(--ink)}
+.editor-header~main{flex:1 0 auto;min-width:0}
+.editor-header~main:focus{outline:none;box-shadow:none}
+.editor-header .officer-mark{font:900 2.55rem/1 var(--display);letter-spacing:-.05em}
+.editor-header .officer-label{font:750 .98rem/1.2 var(--body);letter-spacing:0;padding-left:.7rem;border-left:1px solid #9fc6ec}
+.editor-header .officer-public{margin-inline:1rem}
+.editor-header .officer-nav nav{gap:.25rem clamp(.5rem,1.5vw,1.4rem)}
+.editor-header .officer-nav a{padding:.7rem .45rem;font-size:.96rem;border-bottom:none}
+.editor-header .officer-nav a:hover{background:#edf6ff}
+.editor-header .officer-nav a[aria-current]{color:white;background:var(--blue);padding-inline:1rem}
+.editor-header~main h1{color:var(--blue);font:875 clamp(2.3rem,5vw,4rem)/1.04 var(--display);letter-spacing:-.064em}
+.editor-header~main :is(h2,h3){font-weight:790;letter-spacing:-.04em}
+.editor-header~main :is(button,.button,input:not([type=checkbox],[type=radio]),select,textarea){border-radius:.18rem;min-height:44px}
+.editor-header~main :is(input,textarea,select){accent-color:var(--blue)}
+.editor-header~main :is(input,textarea,select):focus-visible{border-color:var(--blue);box-shadow:0 0 0 4px #004ACD20}
+.editor-header :focus-visible,.editor-header~main :focus-visible{outline:2px solid var(--blue);outline-offset:3px;box-shadow:none}
+.editor-header~main :is([role=alert],section,article):focus{outline:none;box-shadow:none}
+.editor-header~main.desk{max-width:62rem}
+.editor-header~main.desk>p{max-width:68ch}
+.editor-header~main.desk nav.actions{gap:.5rem;border-block:1px solid #bed8f1;padding-block:.5rem}
+.editor-header~main.desk nav.actions a{padding-inline:.75rem;text-decoration:none}
+.editor-header~main.desk nav.actions a[aria-current]{background:var(--blue);color:white}
+.editor-header~main.desk .panel{background:#edf6ff;border:none;padding:1rem 1.5rem}
+@media(max-width:48rem){
+  .editor-header .officer-public{margin:0;font-size:.88rem}
+  .editor-header .officer-mark{font-size:2rem}
+  .editor-header .officer-label{padding-left:.35rem;font-size:.83rem}
+  .editor-header .officer-nav nav{gap:0}
+  .editor-header .officer-nav a{width:100%;padding-inline:1rem}
+}
+@media(prefers-reduced-motion:no-preference){
+  .editor-header .officer-toggle::after{transition:transform .2s ease}
+  .editor-header~main h1{animation:edition-in .32s ease-out}
+  @keyframes edition-in{from{opacity:.55;filter:blur(3px);transform:translateY(4px)}}
+  .editor-header a,.editor-header~main :is(button,.button){transition:background-color .15s,color .15s}
+}

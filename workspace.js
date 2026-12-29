@@ -15,3 +15,27 @@ if (refresh) {
   refresh.addEventListener('submit', () => { statusText.textContent = refresh.dataset.loading; });
   window.addEventListener('pageshow', () => { statusText.textContent = ''; });
 }
+
+// Without scripting, every authorized section remains a visible link.
+const sectionsToggle = document.querySelector('.officer-toggle');
+if (sectionsToggle) {
+  const sections = document.getElementById(sectionsToggle.getAttribute('aria-controls'));
+  const compact = window.matchMedia('(max-width: 48rem)');
+  function showSections(open) {
+    sectionsToggle.setAttribute('aria-expanded', String(open));
+    sections.hidden = !open;
+  }
+  function syncSections() {
+    sectionsToggle.hidden = !compact.matches;
+    showSections(!compact.matches || sections.contains(document.activeElement));
+  }
+  sectionsToggle.addEventListener('click', () => showSections(sections.hidden));
+  sectionsToggle.closest('.officer-nav').addEventListener('keydown', event => {
+    if (event.key === 'Escape' && compact.matches && !sections.hidden) {
+      showSections(false);
+      sectionsToggle.focus();
+    }
+  });
+  compact.addEventListener('change', syncSections);
+  syncSections();
+}

@@ -23,24 +23,28 @@ body { min-height: 100vh; background: #f5f8fc; }
     .errorlist, .card [role=alert], [role=alert] { color: #951c18; font-weight: 700; }
     .errorlist { padding-inline-start: 1.25rem; }
     [aria-invalid=true] { outline: 2px solid #951c18; }
-    @media (max-width: 40rem) {
-      .officer-identity { flex-basis: 100%; }
-      .editor-header nav { gap: .25rem 1rem; }
-    }
-.queue { margin-top: 1.5rem; padding-block: 0; }
-  .queue section {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr);
-    align-items: center; gap: 1.25rem; padding-block: 1.5rem; margin: 0;
-  }
-  .queue section + section { border-top: 1px solid #ccd6e1; }
-  .queue h2 { font-size: 1.2rem; margin: 0; }
-  .queue a { display: inline-block; min-height: 44px; padding-block: .6rem; }
-  .queue .action { justify-self: end; }
-  .queue strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
-  @media (max-width: 48rem) {
-    .queue section { grid-template-columns: minmax(0, 1fr); gap: .5rem; padding-block: 1.25rem; }
-    .queue .action { justify-self: start; }
-  }
+.queue-heading { margin-block-end: 1rem; }
+.queue-heading button { padding-inline: .75rem; }
+.queue { padding-block: 0; }
+.queue section {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr);
+  align-items: center; gap: 1.25rem; padding-block: 1rem; margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.queue section + section { border-top: 1px solid #ccd6e1; }
+.queue section.pending { padding-block: 1.5rem; }
+.queue section.pending + section:not(.pending) { border-top: 2px solid #8793a1; }
+.queue h2 { font-size: 1.2rem; margin: 0; }
+.queue a { display: inline-block; min-height: 44px; padding-block: .6rem; }
+.queue .action { justify-self: end; }
+.queue .news-counts { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+.queue .pending p { font-weight: 750; }
+.queue strong { font-size: 1.35rem; }
+.queue section:not(.pending) p:not([role=alert]) { color: var(--muted); }
+@media (max-width: 48rem) {
+  .queue section { grid-template-columns: minmax(0, 1fr); gap: .375rem; }
+  .queue .action { justify-self: start; }
+}
 .roster {margin-top:1.5rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:1.5rem;align-items:start}
 .roster section {min-width:0;overflow-wrap:anywhere}
 .roster label:has(input) {display:flex;align-items:center;gap:.6rem;min-height:44px}
@@ -48,3 +52,57 @@ body { min-height: 100vh; background: #f5f8fc; }
 .roster ul {list-style:none;padding:0}
 .roster a {display:inline-block;padding:.7rem 0}
 .auth code {overflow-wrap:anywhere;user-select:all}
+
+/* Access and assignment index */
+.editor-header~main .card{border:0;border-radius:0;padding:0}
+:is(.editor-header,.mast)~main .access:has(.access-title){
+  max-width:61rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:clamp(2rem,6vw,5rem);align-items:start;margin-block:clamp(1rem,4vw,4rem)
+}
+.access-title{position:relative;isolation:isolate;overflow:hidden;background:var(--blue);color:white;padding:clamp(1.5rem,3vw,2.75rem) 2rem 5rem}
+.access-title::before,.access-title::after{
+  content:"";position:absolute;z-index:-1;width:65%;aspect-ratio:1;border:1px solid #ffffff70;
+  border-radius:50% 50% 0;right:-18%;bottom:0;transform:translateY(73%) rotate(45deg)
+}
+.access-title::after{right:-6%;transform:translateY(80%) rotate(45deg)}
+:is(.editor-header,.mast)~main .access-title h1{color:white;font-size:clamp(3rem,5.7vw,5rem);line-height:.98}
+.access-title p{color:white;font-weight:600;margin-top:1.25rem}
+.access-fields{align-self:center}
+.access-fields input{margin-top:.35rem}
+.access-fields form button{width:100%;min-height:48px}
+.access-fields a,.auth>a{display:inline-flex;align-items:center;min-height:44px;margin-top:1rem}
+.editor-header~main .queue{border-block:3px solid var(--blue);margin-top:2rem}
+.queue section{grid-template-columns:minmax(0,1.2fr) minmax(0,1.6fr) minmax(0,1.4fr);padding:1.25rem .75rem;gap:1rem}
+.editor-header~main .card:hover :is(h2,h3){color:inherit;text-decoration:none}
+.queue section:is(:hover,:focus-within){background:#f0f7ff}
+.queue h2{display:flex;align-items:baseline;gap:1rem;font-size:clamp(1.2rem,2vw,1.55rem)}
+.desk-number{color:var(--blue);font:750 .9rem/1 var(--display);letter-spacing:.02em}
+.pending .desk-number{background:var(--blue);color:white;padding:.3rem}
+.queue .action{text-decoration:none;text-align:right}
+.queue .action span{display:inline-block}
+.queue .action:hover{text-decoration:underline}
+.editor-header~main .roster .card{border-top:3px solid var(--blue);padding-block:1.5rem}
+.roster h2{font-size:1.65rem}
+.roster fieldset{margin-inline:0;padding:0;border:0}
+.roster legend{color:var(--blue);font-size:1.15rem}
+.roster form>div:has(>label>input[type=checkbox]){margin-top:.25rem}
+@media(min-width:60rem){.roster{gap:4rem;grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+@media(max-width:53rem){
+  :is(.editor-header,.mast)~main .access:has(.access-title){grid-template-columns:minmax(0,1fr);max-width:32rem;margin-top:0;gap:1rem}
+  .access-title{padding:1.5rem}
+  .access-title p{margin-top:.75rem}
+  :is(.editor-header,.mast)~main .access-title h1{font-size:clamp(2rem,9vw,3rem)}
+  .queue section{grid-template-columns:minmax(0,1fr);padding-inline:0;gap:.25rem}
+  .queue .action{text-align:left;justify-self:start}
+  .queue section>div,.queue .action{margin-left:2.35rem}
+  .queue h2{font-size:1.45rem}
+}
+@media(prefers-reduced-motion:no-preference){
+  .queue .action span{transition:transform .2s}
+  .editor-header~main .card:hover :is(h2,h3){color:inherit;text-decoration:none}
+.queue section:is(:hover,:focus-within) .action span{transform:translateX(.35rem)}
+}
+
+body:has(>.mast){background:var(--wash)}
+.mast~main .access:has(.access-fields){padding:clamp(1rem,3vw,2.5rem);box-shadow:0 8px 30px #0037860d}
+.mast~main .access-fields{margin:0}

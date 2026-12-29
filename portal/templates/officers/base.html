@@ -9,10 +9,11 @@
   <link rel="stylesheet" href="/editor.css">
 
   <link rel="stylesheet" href="/officers.css">
+  {% if user.is_authenticated %}<script defer src="/workspace.js"></script>{% else %}<script defer blocking="render" src="/site.js"></script>{% endif %}
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
-  {% include "officers/mast.html" %}
+  {% if user.is_authenticated %}{% include "officers/mast.html" %}{% else %}{% include "mast.html" %}{% endif %}
   <main class="wrap" id="main" tabindex="-1">
     {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
     {% block content %}{% endblock %}
