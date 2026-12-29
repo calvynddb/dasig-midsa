@@ -6,7 +6,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
 from .access import newsroom
-from .models import Article, MediaAsset
+from .models import Article, HighlightRevision, MediaAsset
 
 
 @require_safe
@@ -28,7 +28,8 @@ def about(request):
 def cover(request, name):
     try:
         asset = MediaAsset.objects.get(file="covers/" + name)
-        if not Article.objects.live().filter(cover=asset).exists() and not newsroom(request):
+        if not (Article.objects.live().filter(cover=asset).exists() or newsroom(request)
+                or HighlightRevision.published().filter(cover=asset).exists()):
             raise Http404
         return FileResponse(asset.file.open("rb"), content_type=asset.content_type)
     except (MediaAsset.DoesNotExist, FileNotFoundError):

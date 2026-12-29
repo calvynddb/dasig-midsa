@@ -1,5 +1,5 @@
 import re
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -109,3 +109,90 @@ class ArticleRevision(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["article", "number"], name="unique_story_revision"),
         ]
+
+
+PROGRAMS = {
+    "dungawisko": "DungawIsko MIDSA Tutorials",
+    "midsaccelerate": "MIDSAccelerate",
+    "bisig": "BISIG",
+    "leadership": "Leadership Development Opportunities",
+    "midsakuna": "MIDSAkuna",
+    "midsagakay": "MIDSAgakay",
+    "midserbisyo": "MIDSerbisyo",
+    "organization-fair": "Organization Fair",
+    "general-assembly": "General Assembly",
+    "alay-sa-graduates": "Alay sa Graduates",
+    "midsapparel": "MIDSApparel",
+}
+
+
+class Highlight(models.Model):
+    """Stable identity across editorial revisions, including withdrawal."""
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class HighlightRevision(models.Model):
+    highlight = models.ForeignKey(Highlight, on_delete=models.CASCADE, related_name="revisions")
+    number = models.PositiveIntegerField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    actor_name = models.CharField(max_length=150)
+    created_at = models.DateTimeField(auto_now_add=True)
+    action = models.CharField(max_length=20)
+    state = models.CharField(max_length=12)
+    live = models.BooleanField(default=False)
+    title = models.CharField(max_length=80)
+    description = models.CharField(max_length=180)
+    target = models.CharField(max_length=32, choices=PROGRAMS, blank=True)
+    article = models.ForeignKey(Article, null=True, blank=True, on_delete=models.SET_NULL)
+    position = models.PositiveSmallIntegerField(null=True, blank=True)
+    cover = models.ForeignKey(MediaAsset, null=True, blank=True, on_delete=models.PROTECT,
+                              related_name="highlights")
+    alt = models.CharField(max_length=160, blank=True)
+    credit = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ["-number"]
+        constraints = [
+            models.UniqueConstraint(fields=["highlight", "number"], name="unique_highlight_revision"),
+            models.UniqueConstraint(fields=["highlight"], condition=models.Q(live=True), name="one_live_revision"),
+            models.CheckConstraint(condition=models.Q(target="") | models.Q(article=None),
+                                   name="single_highlight_destination"),
+            models.CheckConstraint(condition=models.Q(live=False) | models.Q(state="published"),
+                                   name="only_approved_highlights_live"),
+        ]
+
+    @classmethod
+    def published(cls):
+        return cls.objects.filter(live=True, state="published").order_by(
+            models.F("position").asc(nulls_last=True), "highlight_id")
+
+    # Only queries annotated with the public article projection may produce a link.
+    article_slug = None
+
+    @staticmethod
+    def live_slug():
+        return models.Subquery(Article.objects.live().filter(pk=models.OuterRef("article_id")).values("slug"))
+
+    @property
+    def destination(self):
+        if self.target in PROGRAMS:
+            return "/about/#" + self.target
+        if self.article_id and self.article_slug:
+            return "/article.html?" + urlencode({"slug": self.article_slug})
+        return ""
+
+    @property
+    def destination_label(self):
+        if self.article_id:
+            return self.article_slug or "Article unavailable (no link)"
+        return PROGRAMS.get(self.target, "No link")
+
+    @property
+    def image(self):
+        if self.cover_id:
+            try:
+                if self.cover.file.storage.exists(self.cover.file.name):
+                    return "/uploads/" + self.cover.file.name.rsplit("/", 1)[-1]
+            except OSError:
+                pass
+        return ""

@@ -1,0 +1,48 @@
+{% extends "workspace.html" %}
+{% block title %}Program highlight{% endblock %}
+{% block content %}
+<a href="{% url 'highlights' %}">Program highlights</a>
+<h1>{% if latest %}{{ latest.title }}{% else %}New highlight{% endif %}</h1>
+{% if form.errors or notice %}<p role="alert">{{ notice|default:"Check the fields below." }} Choose any replacement image again.</p>{% endif %}
+{% if latest %}
+<article class="panel reading">
+  <p>Version {{ version }} · {{ latest.state }} · {{ latest.actor_name }}</p>
+  <p>{% if live %}On Home now · Version {{ live.number }} · {{ live.title }}{% else %}Off Home{% endif %}</p>
+  <p>{{ latest.description }}</p>
+  <p>{% if latest.destination %}<a href="{{ latest.destination }}">{{ latest.destination_label }}</a>{% else %}{{ latest.destination_label }}{% endif %} · Order {{ latest.position|default_if_none:"unset" }}</p>
+  {% if latest.cover_id %}
+    {% with image=latest.image %}
+    {% if image %}<figure><img src="{{ image }}" alt="{{ latest.alt }}"><figcaption>{{ latest.alt }} · {{ latest.credit }}</figcaption></figure>
+    {% else %}<p>Missing image</p>{% endif %}
+    {% endwith %}
+  {% endif %}
+</article>
+{% if not conflict %}
+<form method="post" class="actions">{% csrf_token %}<input type="hidden" name="version" value="{{ version }}">
+  {% if buttons.approve %}<button name="action" value="approve">{{ buttons.approve }}</button>
+  {% elif latest.state == "review" %}<p>A different publisher must approve this submission.</p>{% endif %}
+  {% if buttons.return_draft %}<button class="secondary" name="action" value="return_draft">{{ buttons.return_draft }}</button>{% endif %}
+  {% if buttons.archive %}<details><summary>Withdrawal options</summary>
+    <p>Both actions withdraw the public copy immediately. Keep the latest details for future review.</p>
+    {% if buttons.hide %}<button name="action" value="hide">{{ buttons.hide }}</button>{% endif %}
+    <button name="action" value="archive">Archive highlight</button>
+  </details>{% endif %}
+</form>
+{% endif %}
+{% endif %}
+{% if buttons.save %}
+<form method="post" enctype="multipart/form-data" class="panel" data-warn>
+  {% csrf_token %}<input type="hidden" name="version" value="{{ version }}">
+  <p>Edits stay private until another publisher approves them. Sending for review locks editing.</p>
+  {{ form.as_div }}
+  {% if not conflict %}<div class="actions">
+    <button name="action" value="save">{{ buttons.save }}</button>
+    <button name="action" value="submit" class="secondary">{{ buttons.submit }}</button>
+  </div>{% endif %}
+</form>
+{% endif %}
+{% if conflict %}<a href="">Reload latest version</a>{% endif %}
+{% if history %}<details><summary>Recent versions</summary><ol reversed start="{{ version }}">
+{% for row in history %}<li>{{ row.action }} · {{ row.actor_name }} · {{ row.created_at|date:"j M Y, H:i" }} Manila</li>{% endfor %}
+</ol></details>{% endif %}
+{% endblock %}

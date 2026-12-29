@@ -2,7 +2,7 @@ from django.contrib.auth.views import LogoutView
 from django.views.decorators.cache import never_cache
 from django.urls import include, path, re_path
 
-from . import editorial, editor_api, news, officer_auth, officers, public, reading
+from . import editorial, editor_api, highlights, news, officer_auth, officers, public, reading
 
 ASSETS = ("officers.css", "site.css", "editor.css", "workspace.css", "workspace.js", "site.js",
           "assets/gsap-3.15.1.min.js", "assets/ScrollTrigger-3.15.1.min.js")
@@ -17,6 +17,7 @@ urlpatterns = [
     path("about/", public.about),
     path("", include("resources.urls")),
     path("", include("support.urls")),
+    path("officers/news/highlights/", include(highlights.patterns)),
     path("officers/news/", include(editorial.patterns)),
     path("api/news", news.public_feed),
     path("admin.html", officers.legacy_entry),
