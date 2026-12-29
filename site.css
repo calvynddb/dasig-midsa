@@ -284,6 +284,8 @@ figcaption{font-size:.9rem;margin-top:.5rem}
   .button,.menu,.login,.mast nav a,.directory summary{
     transition:color .16s,background-color .16s,border-color .16s,translate .16s
   }
+  /* Keep labels legible while foreground and background swap colors. */
+  .archive-head .button,.button.secondary{transition-property:translate}
   :is(.button,.login,.menu):active{translate:0 1px}
   .mast nav a:not(.login):focus-visible,.directory summary:is(:hover,:focus-visible){color:var(--blue)}
   :is(.arrow,.external,.resource)::after,.end a span,.menu span{transition:transform .2s ease}
@@ -332,6 +334,8 @@ footer:has(.foot-grid){padding-top:clamp(2rem,5vw,4.5rem)}
 .quick svg{width:1.35em;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .quick a+a{border-left:1px solid var(--line)}
 .quick a:after{margin-left:auto;content:'→' / '';font-size:1.35em}
+.home .quick a{transition:none}
+.home .quick a:focus-visible{outline-offset:-6px;box-shadow:none}
 .home .quick a:is(:hover,:focus-visible){background:var(--blue);color:white}
 #featured{border-bottom:1px solid var(--line);padding-top:calc(var(--space)*.6)}
 #featured .heading{margin-bottom:1.5rem;gap:.5rem}
@@ -360,11 +364,6 @@ footer:has(.foot-grid){padding-top:clamp(2rem,5vw,4.5rem)}
 }
 @media(max-width:23rem){
   .foot-grid{grid-template-columns:1fr}
-}
-@media(prefers-reduced-motion:no-preference){
-
-  .home .quick a{transition:color .2s,background-color .2s}
-
 }
 @media(min-width:32rem) and (max-height:32rem) and (orientation:landscape){
   .quick a{flex-direction:row;justify-content:center;padding:.75rem 0;font-size:.9rem}
