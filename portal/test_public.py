@@ -59,6 +59,15 @@ class PublicPages(TestCase):
         fields.setdefault("status", "published")
         return Article.objects.create(slug=slug, **fields)
 
+    def test_card_author_and_category_fallback(self):
+        self.story("named", author="// First Author, Second Author via MIDSA Bulletin")
+        self.story("single", author="Solo Author via MIDSABulletin")
+        self.story("anonymous")
+        response = self.client.get("/news.html")
+        for label in ("First Author", "Solo Author", self.events.name):
+            self.assertContains(response, f'<div class="meta">{label} <time', count=1)
+        self.assertNotContains(response, "Second Author")
+
     def test_preview_only_word_limit(self):
         prefix = "word " * 34 + "last"
         excerpt = prefix + ", more text."

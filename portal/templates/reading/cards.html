@@ -3,7 +3,7 @@
   <div class="{% if demo %}edition{% else %}sheet{% endif %}">
     <div class="story-heading">
       {% if section == "archive" %}<h2>{{ item.headline }}</h2>{% else %}<h3>{{ item.headline }}</h3>{% endif %}
-      <div class="meta">{{ item.category.name }} {% if demo %}Event {% endif %}<time datetime="{{ item.published_at|date:'Y-m-d' }}">{{ item.published_at|date:"M j, Y" }}</time></div>
+      <div class="meta">{{ item.first_author|default:item.category.name }} <time datetime="{{ item.published_at|date:'Y-m-d' }}">{{ item.published_at|date:"M j, Y" }}</time></div>
     </div>
     {% include "reading/cover.html" with entry=item %}
     {% if item.preview %}<p>{{ item.preview }}</p>{% endif %}

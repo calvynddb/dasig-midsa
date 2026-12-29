@@ -38,6 +38,11 @@ def headline(title):
     ))
 
 
+def first_author(byline):
+    name = byline.strip().removeprefix("//").partition(",")[0].strip()
+    return re.sub(r"\s+via\s+MIDSA\s*Bulletin$", "", name, flags=re.IGNORECASE).strip()
+
+
 def preview_lead(text):
     words = list(re.finditer(r"\S+", text))
     if not words:
@@ -48,7 +53,7 @@ def preview_lead(text):
 
 def summaries(stories):
     # Keep even very long bodies out of list queries.
-    rows = list(stories.only("slug", "title", "published_at", "featured", "excerpt", "alt",
+    rows = list(stories.only("slug", "title", "published_at", "featured", "excerpt", "author", "alt",
                              "external_cover", "second_id", "category__name", "cover__file"))
     for row in rows:
         row.image = picture(row)
@@ -170,6 +175,7 @@ def page(request, section):
         context = dict(title="News temporarily unavailable", status=503)
     for item in context.get("stories", ()):
         item.preview = preview_lead(item.excerpt)
+        item.first_author = first_author(item.author)
     if section in (home, about):
         context.update(dots=[(label, range(count)) for label, count in COHORTS], academic_year=ACADEMIC_YEAR, cohorts=COHORTS, scholar_total=SCHOLAR_TOTAL)
     if "path" in context:
