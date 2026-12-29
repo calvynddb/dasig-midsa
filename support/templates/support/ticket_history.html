@@ -1,7 +1,8 @@
 <p><strong>{{ ticket.status }}</strong> · Access ends {{ ticket.expires_at|date:"DATETIME_FORMAT" }} Manila time.</p>
+{% include "support/ticket_cue.html" %}
 <h2>History</h2>
 {% for event in events %}
-<article class="panel">
+<article class="panel"{% if event == latest_reply %} id="latest-reply" tabindex="-1"{% endif %}>
 <h3>{{ event.action }}</h3>
 <p class="muted">{{ event.created_at|date:"DATETIME_FORMAT" }} · {{ event.status }}{% if officer %} · {{ event.priority }} priority{% if event.actor_id %} · {{ event.actor }}{% endif %}{% endif %}</p>
 {% if event.message %}<p>{{ event.message|linebreaksbr }}</p>{% endif %}

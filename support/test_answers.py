@@ -52,7 +52,10 @@ class AnswerEvaluation(TestCase):
         ]:
             with self.subTest(changes=changes):
                 Source.objects.update(**(self.data | changes))
-                self.assertContains(self.client.get("/help/"), "no current, approved FAQs")
+                desk = self.client.get("/help/")
+                self.assertContains(desk, "No reviewed answers are available yet.")
+                self.assertNotContains(desk, 'name="question"')
+                self.assertContains(desk, 'href="/help/status/"')
                 result = self.ask()
                 self.assertNotContains(result, self.data["url"])
                 self.assertContains(result, "/help/contact/")
@@ -125,6 +128,16 @@ class AnswerEvaluation(TestCase):
         self.assertNotIn("answer", response.context)
         self.assertContains(response, "narrow your search")
 
+    def test_search_limit_feedback(self):
+        query = "sample " * 16
+        valid = self.client.post("/help/", {"action": "search", "question": query})
+        self.assertContains(valid, self.source.question)
+        self.assertContains(valid, "Search up to 16 keywords")
+        invalid = self.client.post("/help/", {"action": "search", "question": query + "more"})
+        for fragment in ('aria-describedby="privacy id_question_helptext id_question_error"',
+                         'id="id_question_error"', 'aria-invalid="true"', "autofocus", query + "more"):
+            self.assertContains(invalid, fragment, status_code=400)
+
     def test_errors_and_limits(self):
         self.assertEqual(Client(enforce_csrf_checks=True).post("/help/").status_code, 403)
         self.assertEqual(self.ask("a" * 100000).status_code, 413)
@@ -193,3 +206,31 @@ class AnswerEvaluation(TestCase):
                             {"question": "Sample deadline"}, {"passage": "Changed."}, {}]:
                 Source.objects.update(**self.data)
                 self.assertNotIn("answer", self.ask().context)
+
+    def test_chat_turns_and_fallback(self):
+        home = self.client.get("/help/")
+        self.assertContains(home, "Local matching")
+        self.assertContains(home, 'aria-label="Suggested questions"')
+        self.assertContains(home, 'role="log"')
+        self.assertContains(self.ask(), 'class="ask-user"')
+        script = self.client.get("/help/ask.js")
+        self.assertEqual(script["Content-Type"], "text/javascript")
+        for question in ("Sample deadline", "<script>example</script>"):
+            response = self.client.post("/help/", {"question": question, "action": "ask"},
+                                        HTTP_X_ASK_MIDSA="turn")
+            self.assertContains(response, 'class="ask-turn"')
+            self.assertNotContains(response, "<script")
+            self.assertNotContains(response, "csrfmiddlewaretoken")
+            self.assertIn("no-store", response["Cache-Control"])
+            if question.startswith("<"):
+                self.assertContains(response, "&lt;script&gt;")
+                self.assertContains(response, "/help/contact/")
+            else:
+                self.assertContains(response, self.source.url)
+        self.assertFalse(ProviderUsage.objects.exists())
+
+    def test_chat_mode_and_budget(self):
+        with self.settings(HELP_PROVIDER=lambda **kwargs: True, HELP_PROVIDER_MONTHLY_CALLS=1):
+            self.assertContains(self.client.get("/help/"), "AI screening configured")
+            self.assertContains(self.ask(), "AI relevance check requested")
+            self.assertContains(self.ask(), "Local matching")

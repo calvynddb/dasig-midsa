@@ -1,38 +1,75 @@
 {% extends "support/base.html" %}
+{% block title %}Ask Pulse · Help Desk{% endblock %}
 {% block content %}
-<h1>Help Desk</h1>
-<p>Search reviewed FAQs or ask for a matching passage. For personal questions, <a href="/help/contact/">ask an officer directly</a>.</p>
-<form class="panel" method="post" action="/help/">
-{% csrf_token %}
-<p id="privacy">Leave out names, IDs, grades, banking and medical details, and passwords. Questions stay out of the ticket queue.</p>
-{{ form.non_field_errors }}{{ form.action.errors }}
-{{ form.question.as_field_group }}
-<div class="actions">
-<button name="action" value="search">Search FAQs</button>
-<button name="action" value="ask" class="secondary">Ask the assistant</button>
+<section class="ask" aria-labelledby="ask-title">
+<header class="ask-cover">
+  <h1 id="ask-title">Ask <span>Pulse</span></h1>
+  {% if not empty_desk %}<small>{% if screen_configured %}AI screening configured{% else %}Local matching{% endif %}</small>{% endif %}
+<svg viewBox="0 0 360 140" fill="none" stroke="currentColor" aria-hidden="true" focusable="false">
+    <path d="M-2 30H180a31 31 0 0 1 0 62h-48l-36 27V92H-2"/>
+    <path d="M362 69H232a31 31 0 0 0 0 62h40l36 27v-27h54"/>
+    <g fill="currentColor"><circle cx="120" cy="61" r="5"/><circle cx="141" cy="61" r="5"/><circle cx="162" cy="61" r="5"/></g>
+  </svg>
+</header>
+<div class="dialogue">
+<div class="ask-intro">
+  <img src="/assets/logo.png" width="40" height="40" alt="">
+  <div class="ask-reply">
+    {% if empty_desk %}
+    <p role="status">No reviewed answers are available yet.</p>
+    <p>An officer can help with your question.</p>
+    {% else %}
+    <p>Ask one question at a time. I can find reviewed FAQ answers and show you the source.</p>
+    {% if screen_configured %}<p>OpenAI may check the matched public FAQ and passage. Your message stays with MIDSA.</p>{% endif %}
+    {% endif %}
+  </div>
 </div>
-<p class="muted">The assistant matches approved wording. It cannot check your records or decide eligibility.</p>
-</form>
-{% if action == "ask" %}
-<section aria-labelledby="answer">
-<h2 id="answer">Assistant response</h2>
-<p class="muted">{% if assisted %}AI relevance check · {% else %}Local matching · {% endif %}Reviewed sources only</p>
-{% if answer %}<article>{% include "support/citation.html" with source=answer %}</article>
-{% else %}<p role="status">{{ reason }}</p>{% endif %}
-{% if suggestions %}
-<h3>Related FAQ titles</h3>
-<ul>{% for title in suggestions %}<li>{{ title }}</li>{% endfor %}</ul>
-{% endif %}
-<p><a href="/help/">Browse all FAQs</a></p>
-</section>
+{% if empty_desk %}
+{% include "support/handoff.html" %}
 {% else %}
-<h2>{% if action %}Search results ({{ page.paginator.count }}){% else %}Frequently asked questions{% endif %}</h2>
+{% if prompts %}
+<form class="ask-prompts" method="post" action="/help/#answer" aria-label="Suggested questions">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="ask">
+  {% for prompt in prompts %}<button class="secondary" name="question" value="{{ prompt }}">{{ prompt }}</button>{% endfor %}
+</form>
+{% endif %}
+<div id="answer" role="log" aria-label="Ask Pulse conversation" aria-live="polite" tabindex="0">
+{% if action == "ask" %}{% include "support/turn.html" %}{% endif %}
+</div>
+<p class="ask-status" role="status"></p>
+<form class="ask-compose" method="post" action="/help/#answer">
+{% csrf_token %}
+{{ form.non_field_errors }}{{ form.action.errors }}{{ form.question.errors }}
+<label class="ask-sr" for="id_question">Question or keywords</label>
+<div class="ask-line">
+  {{ form.question }}
+  <button name="action" value="ask">Send <span aria-hidden="true">↑</span></button>
+</div>
+<p id="privacy">Leave out names, IDs, grades, banking and medical details, and passwords. For records or eligibility, <a href="/help/contact/">ask an officer</a>.</p>
+<div class="ask-options">
+  <button name="action" value="search" formaction="/help/#faqs" class="secondary">Search FAQs</button>
+  <span id="id_question_helptext">Search up to 16 keywords.</span>
+  <a href="/help/" class="ask-reset" {% if action != "ask" %}hidden{% endif %}>Clear chat</a>
+</div>
+</form>
+<script defer src="/help/ask.js"></script>
+{% endif %}
+</div>
+</section>
+{% if not empty_desk %}
+<div class="desk-index">
+<div class="answers">
+{% if action == "ask" %}
+<a href="/help/#faqs">Browse all FAQs</a>
+{% else %}
+<h2 id="faqs">{% if action %}Search results ({{ page.paginator.count }}){% else %}Frequently asked questions{% endif %}</h2>
 {% for source in page %}
-<details><summary>{{ source.question }}</summary>
+<details class="faq"><summary>{{ source.question }}</summary>
 {% include "support/citation.html" %}
 </details>
 {% empty %}
-<p role="status">{% if action %}No reviewed FAQ matches those keywords. Try fewer words.{% else %}There are no current, approved FAQs to show yet.{% endif %}</p>
+<p role="status">{% if action %}No reviewed FAQ matches those keywords. Try fewer words.{% else %}No reviewed answers are available yet.{% endif %}</p>
 {% endfor %}
 {% if page.has_other_pages %}
 <form method="{% if action %}post{% else %}get{% endif %}" class="actions" aria-label="FAQ pages">
@@ -44,8 +81,9 @@
 {% endif %}
 {% if action %}<a href="/help/">Clear search</a>{% endif %}
 {% endif %}
-<h2>Need a person?</h2>
-<p>Start a separate request. You choose what to share. There is no guaranteed response time.</p>
-<div class="actions"><a class="button" href="/help/contact/">Ask an officer</a>
-<a href="https://helpdesk.sei.dost.gov.ph/" rel="noreferrer">DOST-SEI Helpdesk</a></div>
+
+</div>
+{% include "support/handoff.html" %}
+</div>
+{% endif %}
 {% endblock %}

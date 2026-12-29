@@ -14,6 +14,7 @@
 <h2>Request {{ ticket.pk }}</h2>
 <p>{{ ticket.status }} · {{ ticket.priority }} priority · {{ ticket.consented_at|date:"DATETIME_FORMAT" }}</p>
 {% if ticket.assignee_id == request.user.pk %}
+{% include "support/ticket_cue.html" with officer=True %}
 <a href="/officers/help/{{ ticket.pk }}/">Open request {{ ticket.pk }}</a>
 {% elif ticket.status != "Resolved" %}
 <form method="post" action="/officers/help/{{ ticket.pk }}/">

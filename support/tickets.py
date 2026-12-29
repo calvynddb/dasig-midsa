@@ -136,8 +136,16 @@ def status(request):
             form = Reply()
     elif action != "view":
         return _conflict(request)
+    assigned = ticket.assignee_id and eligible_officers().filter(pk=ticket.assignee_id).exists()
+    events = list(ticket.events.order_by("pk"))
+    latest_reply = None
+    if assigned and ticket.status == "Waiting":
+        # A later priority change can follow the last message.
+        latest_reply = next((event for event in reversed(events)
+                             if event.action == "Officer replied" and event.message.strip()), None)
     return render(request, "support/ticket_status.html", {
-        "ticket": ticket, "events": ticket.events.order_by("pk"), "reference": code, "form": form,
+        "assigned": assigned, "latest_reply": latest_reply,
+        "ticket": ticket, "events": events, "reference": code, "form": form,
     }, status=400 if form.is_bound else 200)
 
 

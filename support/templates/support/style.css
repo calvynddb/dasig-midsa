@@ -3,8 +3,8 @@
 .actions>*{min-width:0;max-width:100%}
 .actions a{display:inline-flex;align-items:center;min-height:44px}
 .desk-head>.actions{justify-content:space-between;padding-block:1rem}
-.desk{max-width:48rem;margin-block:var(--space)}
-.desk>*+*,.panel>*+*,form>*+*,article>*+*{margin-top:1rem}
+.desk{max-width:48rem;margin-block:clamp(2.5rem,5vw,4rem)}
+.desk>*+*,.desk :is(.panel,form,article)>*+*{margin-top:1rem}
 .desk h2{margin-top:2rem;font-size:clamp(1.4rem,4vw,2rem)}
 .desk h1{font-size:clamp(2rem,6vw,3.5rem)}
 .desk label,.desk legend{font-weight:750}
@@ -27,7 +27,16 @@ display:block;width:100%;border:1px solid var(--muted);border-radius:.25rem;back
 .desk pre,.desk code{white-space:pre-wrap;overflow-wrap:anywhere}
 .desk dd{margin-inline-start:0}
 .desk dt{font-weight:750}
-.desk [aria-invalid=true]{outline:2px solid #991d28}
+.desk [aria-invalid=true]:not(:focus-visible){outline:2px solid #991d28}
+.desk :is(input,textarea,select)[aria-invalid=true]{border:2px solid #991d28}
+.desk .errorlist{list-style:none;padding:0;margin-block:.5rem}
+.desk label+.helptext{margin-top:.25rem}
+.desk details.faq{padding-block:0}
+.desk .faq+.faq{margin-top:0}
+.desk .faq summary{padding-block:1rem}
+.desk .faq[open]{padding-bottom:1.5rem}
+.desk .faq .muted{margin-top:.5rem}
+.desk>a,.desk p>a[rel=noreferrer]:only-child{display:inline-block;min-height:44px;padding-block:.55rem}
 @media(max-width:32rem){.desk-head nav{gap:.25rem .85rem}.desk{margin-block:2rem}.actions .button,.actions button{width:100%}}
 .desk [aria-current=page]{color:var(--ink);text-decoration-thickness:.2em}
 .desk-links{border-bottom:1px solid #d5dee8;padding-block:.5rem}
@@ -37,3 +46,132 @@ display:block;width:100%;border:1px solid var(--muted);border-radius:.25rem;back
 .desk details[open] summary{color:var(--ink)}
 .desk #answer{scroll-margin-block:1rem}
 .desk [role=status]{padding:.85rem 1rem;background:#edf5ff;border-left:3px solid var(--blue)}
+@media(forced-colors:active){
+  .desk-links a{border-bottom:0}
+  .desk-links a[aria-current]{text-decoration:underline;text-decoration-thickness:3px}
+}
+
+/* Ask MIDSA */
+.ask header,.ask-intro,.ask-options,.ask-line,.ask-prompts{display:flex;align-items:center;gap:.75rem}
+.ask header,.ask-options,.ask-prompts{flex-wrap:wrap}
+.ask header{justify-content:space-between}
+.ask h1 span,.ask-reply strong{color:var(--blue)}
+.ask small{font-weight:750;color:#24527d;background:#edf6ff;padding:.35rem .8rem;border-radius:2rem}
+.ask-intro{margin:1.4rem 0 1rem;align-items:flex-start}
+.ask-intro img{flex:none;margin-top:.2rem}
+.ask-reply,.ask-user{width:fit-content;padding:.85rem 1.1rem;border-radius:1.2rem;background:#eef6ff}
+.ask-reply{border-top-left-radius:.25rem;max-width:40rem}
+.ask-reply p+p,.ask-reply strong+p{margin-top:.45rem}
+.ask-user{max-width:88%;margin:1rem 0 .85rem auto;background:var(--blue);color:white;border-bottom-right-radius:.25rem}
+.ask .ask-prompts>*{margin:0}
+.ask .ask-prompts button{border-radius:1.5rem;border-color:#9bc7ef;font-size:.92rem;text-align:left}
+.ask #answer{position:relative;max-height:54vh;overflow:auto;scroll-margin:1rem}
+.ask #answer:not(:has(.ask-turn)){display:none}
+.ask-turn{padding:.4rem .4rem 1rem}
+.ask .ask-status{margin:.8rem 0;font-size:.92rem}
+.ask .ask-status:empty{padding:0;margin:0;border:0}
+.ask .ask-compose{margin-top:1rem}
+.ask .ask-line{padding:.42rem;border:1px solid #78aee2;border-radius:1.8rem;box-shadow:0 5px 16px #004ACD0d}
+.ask .ask-line input[type=text]{margin:0;border:0;border-radius:2rem;padding:.45rem .8rem}
+.ask .ask-line button{flex:none;border-radius:2rem}
+.ask .ask-line button span{margin-left:.25rem}
+.ask #privacy,.ask .ask-options{font-size:.9rem;color:var(--muted);margin-top:.65rem}
+.ask .ask-options button{border-radius:2rem}
+.ask-reset{margin-left:auto}
+.ask-sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+
+
+
+@media(max-width:36rem){
+  .ask-intro img{width:30px}
+  .ask-intro,.ask-line,.ask-prompts{gap:.45rem}
+  .ask-reply{padding:.75rem .9rem}
+  .ask .ask-line button{padding-inline:.8rem}
+  .ask .ask-options{gap:.3rem .6rem}
+}
+@media(prefers-reduced-motion:no-preference){
+  .ask-turn{animation:ask-arrive .2s ease-out}
+  .ask[data-loading] .ask-status{animation:ask-check .85s ease-in-out infinite alternate}
+  @keyframes ask-arrive{from{opacity:.4;transform:translateY(5px)}}
+  @keyframes ask-check{to{border-left-width:10px}}
+}
+
+/* A crisp brand-blue focus ring, rather than a heavy black double border. */
+.ask :is(input,button,a):focus-visible{outline:2px solid var(--blue);outline-offset:2px;box-shadow:none}
+
+/* Help Desk spread */
+.desk:has(.ask,.request-layout){max-width:72rem}
+.desk-links{gap:0 clamp(.65rem,3vw,2rem);padding:0}
+.desk-links a{font-size:clamp(.81rem,2vw,.98rem);padding-block:.7rem}
+.desk-links a[aria-current]{color:var(--blue)}
+.desk :is(h1,h2){font-weight:850;letter-spacing:-.055em;text-wrap:balance}
+.desk h1{color:var(--blue)}
+.ask,.desk-index,.request-layout{display:grid;gap:clamp(1.5rem,4vw,3.5rem);grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.ask .ask-cover{
+  background:var(--blue);color:white;position:relative;overflow:hidden;
+  display:flex;flex-flow:column;align-items:flex-start;justify-content:flex-start;
+  padding:clamp(1.35rem,3vw,2.65rem);padding-bottom:clamp(8rem,13vw,10rem);gap:1.35rem
+}
+.ask-cover svg{position:absolute;bottom:-1px;left:0;width:100%;opacity:.78;pointer-events:none}
+.ask-cover svg path{stroke-opacity:.65}
+.ask-cover svg g{stroke:none}
+.ask .ask-cover h1{color:white;font-size:clamp(3.5rem,7.6vw,6.25rem);line-height:1;letter-spacing:-.02em;font-weight:900}
+.ask-cover h1 span{display:block;color:inherit}
+.ask-cover small{color:white;background:none;padding:0;font-size:.94rem}
+.dialogue{align-self:center;min-width:0;padding-block:1rem}
+.dialogue>*+*,.desk-index :is(.answers,.handoff)>*+*,.request-note>*+*{margin-top:1rem}
+.dialogue .ask-intro{margin-top:0}
+.dialogue .ask-reply{background:#edf6ff;border-radius:0 1rem 1rem}
+.dialogue .ask-prompts button{border-radius:.25rem}
+.dialogue .ask-line{border:1px solid var(--blue);background:white;border-radius:.35rem;box-shadow:none}
+.dialogue .ask-line:focus-within{box-shadow:0 0 0 4px #004ACD1c}
+.dialogue .ask-line button,.dialogue .ask-options button{border-radius:.2rem}
+.dialogue .ask-line input[type=text]{min-height:44px;border-radius:.15rem}
+.dialogue .ask-line button span{display:inline-block}
+.ask-reset:not([hidden]),.handoff a,.answers>a{display:inline-flex;align-items:center;min-height:44px}
+.desk .desk-index{margin-top:clamp(2.25rem,5vw,4rem);grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}
+.desk-index h2{margin:0;font-size:clamp(1.6rem,3vw,2.35rem)}
+.answers{border-top:3px solid var(--blue);padding-top:1.5rem}
+.answers>a{min-height:44px}
+.desk-index:not(:has(.answers>*)) .handoff{grid-column:1/-1}
+.desk-index:not(:has(.answers>*)) .answers{display:none}
+.handoff{padding:clamp(1.25rem,2.5vw,2rem);background:#edf6ff}
+.handoff .actions{gap:.5rem}
+.dialogue .handoff{background:none;padding:0}
+.dialogue .handoff>*+*{margin-top:.85rem}
+.handoff p a{display:inline}
+.desk .faq summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;list-style:none;font-size:1.1rem}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"";flex:none;width:1rem;height:1rem;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 100% no-repeat}
+.faq[open] summary::after{background-size:100% 2px,0 0;transform:rotate(180deg)}
+.request-note h1{font-size:clamp(2.5rem,5vw,4.25rem);line-height:1.02}
+.request-note p:first-of-type{font-size:1.12rem;font-weight:700}
+.request-layout{align-items:start}
+.request-layout>form,.request-layout>div>form{padding:clamp(1rem,3vw,2rem);background:#edf6ff;border-top:3px solid var(--blue)}
+.desk :is(input:not([type=checkbox],[type=hidden]),select){min-height:44px}
+.request-layout p:has(>input[type=checkbox]){display:grid;grid-template-columns:auto 1fr;gap:.6rem;align-items:center}
+.request-layout p>input[type=checkbox]{grid-area:1/1;margin:0}
+.request-layout label:has(+input[type=checkbox]){min-height:44px;display:flex;align-items:center;cursor:pointer}
+.desk :is(button,a,input,textarea,select,summary):focus-visible{outline:3px solid var(--blue);outline-offset:3px;box-shadow:none}
+.desk:focus,.desk #answer:focus{outline:none;box-shadow:none}
+.desk #answer:focus-visible{box-shadow:inset 3px 0 var(--blue)}
+@media(max-width:50rem){
+  .ask,.desk .desk-index,.request-layout{grid-template-columns:minmax(0,1fr)}
+  .desk-links+.desk{margin-top:1.25rem}
+  .ask .ask-cover{padding:1.15rem;gap:.7rem}
+  .ask .ask-cover h1{font-size:clamp(2.4rem,10vw,3.5rem)}
+  .ask-cover h1 span{display:inline-block;margin:0}
+  .ask-cover svg{width:min(40%,9rem);left:auto;right:-1rem;bottom:0}
+  .ask-cover small{max-width:60%;font-size:.84rem}
+  .dialogue{padding:0}
+  .dialogue .ask-options{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:no-preference){
+  .faq summary::after,.ask-line button span,.ask-line{transition:transform .2s ease,box-shadow .18s}
+  .ask-line button:hover span{transform:translateY(-3px)}
+  .ask-cover circle{animation:desk-hello .55s ease-in-out}
+  .ask-cover circle:nth-child(2){animation-delay:.1s}
+  .ask-cover circle:last-child{animation-delay:.2s}
+  @keyframes desk-hello{50%{transform:translateY(-7px)}}
+}
+@media(forced-colors:active){.faq summary::after{background:ButtonText;clip-path:polygon(0 30%,50% 80%,100% 30%,100% 10%,50% 60%,0 10%)}}

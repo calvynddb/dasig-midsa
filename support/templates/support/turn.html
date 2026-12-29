@@ -1,0 +1,16 @@
+<div class="ask-turn">
+  <p class="ask-user"><span class="ask-sr">You said </span>{{ asked }}</p>
+  <div class="ask-reply">
+    <strong> Pulse</strong> · {% if assisted %}AI relevance check requested{% else %}Local matching{% endif %}
+    {% if answer %}
+    {% include "support/citation.html" with source=answer %}
+    {% else %}
+    <p>{{ reason }}</p>
+    {% if suggestions %}
+    <p>Related FAQ titles</p>
+    <ul>{% for title in suggestions %}<li>{{ title }}</li>{% endfor %}</ul>
+    {% endif %}
+    <a href="/help/contact/">Ask an officer</a> — This opens a new request. Your chat is not sent with it.
+    {% endif %}
+  </div>
+</div>

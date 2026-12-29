@@ -94,6 +94,84 @@ class TicketTests(TestCase):
             self.assertEqual(self.client.post(STATUS).status_code, 404)
         self.assertEqual(self.client.post(STATUS).status_code, 429)
 
+    def test_turn_cues_follow_current_ownership(self):
+        reference = self.submit()
+        detail = f"{INBOX}{Ticket.objects.get().pk}/"
+        officer = self.officer("assigned")
+        staff = Client()
+        staff.force_login(officer)
+
+        def view():
+            return self.client.post(STATUS, {"reference": reference})
+
+        def check_staff(text):
+            for url in (detail, INBOX + "?queue=mine"):
+                self.assertContains(staff.get(url), text)
+
+        self.assertNotContains(view(), "assigned to an officer")
+        self.assertNotContains(staff.get(INBOX), "the latest message")
+        staff.post(detail, {"action": "claim", "revision": 1})
+        self.assertContains(view(), "assigned to an officer")
+        check_staff("the latest message")
+        staff.post(detail, {"action": "reply", "revision": 2, "message": "Which subject?"})
+        check_staff("Waiting for the requester")
+        staff.post(detail, {"action": "priority", "revision": 3, "priority": "High"})
+        check_staff("Waiting for the requester")
+        self.assertContains(view(), "Read latest reply")
+        officer.groups.clear()
+        self.assertNotContains(view(), "Read latest reply")
+        self.assertEqual(staff.get(detail).status_code, 403)
+        officer.groups.add(Group.objects.get(name="helpdesk.manage"))
+        answer = self.client.post(STATUS, {"reference": reference, "action": "reply",
+                                           "revision": 4, "message": "Mathematics"})
+        self.assertContains(answer, "assigned to an officer")
+        check_staff("the latest message")
+        staff.post(detail, {"action": "close", "revision": 5})
+        self.assertContains(view(), "This request is closed")
+        check_staff("Closed.")
+
+    def test_latest_reply_is_requester_only_and_skips_priority(self):
+        reference = self.submit()
+        ticket = Ticket.objects.get()
+        path = f"{INBOX}{ticket.pk}/"
+        staff = Client()
+        user = self.officer("responder")
+        staff.force_login(user)
+
+        def view():
+            return self.client.post(STATUS, {"reference": reference})
+
+        def update(revision, action, **fields):
+            response = staff.post(path, dict(action=action, revision=revision, **fields))
+            self.assertEqual(response.status_code, 302)
+
+        update(1, "claim")
+        self.assertNotContains(view(), "latest-reply")
+        update(2, "reply", message="First response")
+        self.assertEqual(self.client.post(STATUS, dict(reference=reference, revision=3,
+                                                      action="reply", message="Follow-up")).status_code, 200)
+        self.assertNotContains(view(), "latest-reply")
+        update(4, "reply", message="Second response")
+        update(5, "priority", priority="High")
+        response = view()
+        self.assertContains(response, 'href="#latest-reply"', count=1)
+        self.assertContains(response, 'id="latest-reply" tabindex="-1"', count=1)
+        html = response.content.decode()
+        marker = html.index('id="latest-reply"')
+        self.assertLess(html.index("First response"), marker)
+        self.assertIn("Second response", html[marker:html.index("</article>", marker)])
+        self.assertGreater(html.index("Priority changed"), html.index("Second response"))
+        for url in (path, INBOX, INBOX + "?queue=mine"):
+            self.assertNotContains(staff.get(url), "latest-reply")
+        user.groups.clear()
+        self.assertNotContains(view(), "latest-reply")
+        self.assertEqual(staff.get(path).status_code, 403)
+        user.groups.add(Group.objects.get(name="helpdesk.manage"))
+        ticket.events.filter(action="Officer replied").update(message="")
+        response = view()
+        self.assertNotContains(response, "latest-reply")
+        self.assertContains(response, "Check the history below")
+
     def test_assignment_and_history(self):
         code = self.submit()
         ticket = Ticket.objects.get()

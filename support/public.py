@@ -14,13 +14,15 @@ from .models import ProviderUsage
 
 class Query(forms.Form):
     question = forms.CharField(max_length=300, label="Question or keywords",
+                               help_text="Search up to 16 keywords.",
                                widget=forms.TextInput(attrs={"autocomplete": "off",
-                                                            "aria-describedby": "privacy"}))
+                                                            "placeholder": "Ask a question…",
+                                                            "aria-describedby": "privacy id_question_helptext"}))
 
     def clean_question(self):
         value = self.cleaned_data["question"]
         if self.data.get("action") == "search" and len(value.split()) > 16:
-            raise forms.ValidationError("Search with up to 16 keywords or ask the assistant.")
+            raise forms.ValidationError("Use up to 16 keywords or choose Send.")
         return value
 
     action = forms.ChoiceField(choices=[("search", "Search"), ("ask", "Ask")])
@@ -42,10 +44,17 @@ def reserve(request):
 def help_desk(request):
     sources = Source.objects.current().order_by("question", "pk")
     form = Query(request.POST if request.method == "POST" else None)
-    context = {"form": form}
+    context = {
+        "form": form,
+        "screen_configured": settings.HELP_PROVIDER is not None and settings.HELP_PROVIDER_MONTHLY_CALLS > 0,
+    }
     status = 200
     if form.is_bound and not form.is_valid():
         status = 400
+        if "question" in form.errors:
+            attrs = form.fields["question"].widget.attrs
+            attrs["aria-describedby"] += " id_question_error"
+            attrs["autofocus"] = True
     elif form.is_bound:
         query = form.cleaned_data["question"]
         context["action"] = form.cleaned_data["action"]
@@ -53,6 +62,8 @@ def help_desk(request):
             # Never silently truncate competing evidence. A larger library needs
             # an indexed candidate search before increasing this bound.
             candidates = list(sources[:501])
+            if not candidates:
+                return render(request, "support/help.html", {"empty_desk": True})
             if len(candidates) > 500:
                 answer, reason = None, "Please narrow your search using the FAQ or ask an officer."
             else:
@@ -73,10 +84,28 @@ def help_desk(request):
                 if "answer" not in context:
                     reason = "I couldn’t confirm this guidance. Please check with an officer."
             context["reason"] = reason
+            context["asked"] = query
+            context["form"] = Query()
+            if request.headers.get("X-Ask-MIDSA") == "turn":
+                return render(request, "support/turn.html", context)
             return render(request, "support/help.html", context)
         for term in dict.fromkeys(query.split()):
             sources = sources.filter(Q(question__icontains=term) | Q(passage__icontains=term)
                                      | Q(authority__icontains=term) | Q(title__icontains=term))
     page = request.POST.get("page") if form.is_bound else request.GET.get("page")
     context["page"] = Paginator(sources, 10).get_page(page)
+    if status == 200 and not context["page"]:
+        context["empty_desk"] = not form.is_bound or not Source.objects.current().exists()
+    if not form.is_bound:
+        # Only offer short prompts that the local matcher can answer.
+        candidates = list(sources[:501])
+        if len(candidates) <= 500:
+            prompts = []
+            for source in candidates[:8]:
+                title = source.question
+                if len(title) <= 96 and title not in prompts and select(title, candidates)[0]:
+                    prompts.append(title)
+                    if len(prompts) == 3:
+                        break
+            context["prompts"] = prompts
     return render(request, "support/help.html", context, status=status)

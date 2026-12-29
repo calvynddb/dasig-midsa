@@ -11,8 +11,9 @@
 <link rel="stylesheet" href="/help/style.css">
 {% if request.path|slice:":10" == "/officers/" %}
 <link rel="stylesheet" href="/editor.css">
+<script defer src="/workspace.js"></script>
 {% else %}
-<script defer src="/site.js"></script>
+<script defer blocking="render" src="/site.js"></script>
 {% endif %}
 </head>
 <body id="top">
@@ -21,7 +22,7 @@
 {% include "officers/mast.html" %}
 {% else %}
 {% include "mast.html" %}
-{% if request.path|slice:":6" == "/help/" %}
+{% if request.path|slice:":6" == "/help/" and not empty_desk %}
 <nav class="wrap actions desk-links" aria-label="Help Desk">
 <a href="/help/"{% if request.path == "/help/" %} aria-current="page"{% endif %}>Help Desk</a>
 <a href="/help/contact/"{% if request.path == "/help/contact/" %} aria-current="page"{% endif %}>Ask an officer</a>
