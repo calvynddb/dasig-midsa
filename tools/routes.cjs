@@ -1,26 +1,33 @@
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const sharp = require('sharp');
+const demo = process.argv.includes('--demo');
 const origin = 'http://127.0.0.1:18780';
 
 const {execFileSync} = require('node:child_process');
 const fixtures = JSON.parse(execFileSync(process.env.PYTHON || 'python', ['-'], {
   maxBuffer: 16000000, input: `import base64, json, tempfile, os
 data = tempfile.TemporaryDirectory()
+demo = ${demo ? "True" : "False"}
 os.environ.update(MIDSA_DATA_DIR=data.name, MIDSA_ALLOWED_HOSTS="127.0.0.1", MIDSA_SECRET_KEY="synthetic",
                   MIDSA_HELP_PROVIDER="", MIDSA_HTTPS="0", DJANGO_SETTINGS_MODULE="portal.settings",
-                  VERCEL="", VERCEL_ENV="", MIDSA_PRODUCTION="", DATABASE_URL="")
+                  VERCEL="", VERCEL_ENV="", MIDSA_PRODUCTION="", MIDSA_DEMO="", DATABASE_URL="")
+if demo:
+    os.environ.update(VERCEL="1", VERCEL_URL="preview.example", MIDSA_DEMO="1", MIDSA_SECRET_KEY="",
+                      MIDSA_ALLOWED_HOSTS="", VERCEL_PROJECT_PRODUCTION_URL="", VERCEL_BRANCH_URL="")
 from server import application
 from django.core.management import call_command
 from django.test import RequestFactory
-call_command("migrate", interactive=False, verbosity=0)
+if not demo:
+    call_command("migrate", interactive=False, verbosity=0)
 
 def get(path):
     headers = {}
     def start(status, fields):
         assert status.startswith("200"), (path, status)
         headers.update(fields)
-    response = application(RequestFactory().get(path, HTTP_HOST="127.0.0.1:18780").environ, start)
+    host = "preview.example" if demo else "127.0.0.1:18780"
+    response = application(RequestFactory().get(path, HTTP_HOST=host, HTTP_X_FORWARDED_PROTO="https").environ, start)
     try:
         data = b"".join(response)
     finally:
@@ -30,6 +37,19 @@ def get(path):
 paths = ["/", "/news.html", "/resources/", "/help/", "/about/", "/site.css", "/site.js",
          "/workspace.css", "/workspace.js", "/help/style.css", "/help/ask.js", "/assets/manrope.woff2",
          "/assets/montserrat.woff2", "/assets/gsap-3.15.1.min.js", "/assets/logo.png"]
+if demo:
+    from portal.demo import catalog
+    from django.test import Client
+    paths = [p for p in paths if not p.startswith("/workspace") and p not in ("/help/style.css", "/help/ask.js")]
+    for item in catalog():
+        paths.extend(["/article.html?slug=" + item.slug, item.image, item.second_image])
+    client = Client(HTTP_HOST="preview.example", HTTP_X_FORWARDED_PROTO="https")
+    for private in ("/api/news", "/api/admin/news", "/officers/", "/officers/login/", "/uploads/test.jpg"):
+        assert client.get(private).status_code == 404
+    assert client.post("/help/").status_code == 405
+    assert client.get("/", HTTP_HOST="other.invalid").status_code == 400
+    assert client.get("/news.html?q=mangrove").content.count(b'class="card"') == 1
+    assert not os.listdir(data.name)
 print(json.dumps({p:get(p) for p in paths}))
 from django.db import connections
 connections.close_all()
@@ -53,7 +73,7 @@ async function check(engine, width, reducedMotion) {
       if (url.origin !== origin) return route.abort();
       const delay = url.pathname === '/site.js' ? 650 : url.pathname.endsWith('.woff2') ? 400 : 160;
       await new Promise(resolve => setTimeout(resolve,delay));
-      const entry = fixtures[url.pathname];
+      const entry = fixtures[url.pathname + url.search];
       if (!entry) {
         errors.push(url.pathname);
         return route.abort();
@@ -108,7 +128,7 @@ async function check(engine, width, reducedMotion) {
       assert.equal(new URL(page.url()).pathname,expected);
       assert.equal(await page.locator('#navigation [aria-current]').getAttribute('href'),expected);
       const report = await page.evaluate(() => [window.transitionOffered,window.effects,...framesSeen]);
-            const frames = await Promise.all(samples.slice(start));
+      const frames = await Promise.all(samples.slice(start));
       console.log(engine.name(),width,reducedMotion,path,JSON.stringify(report),frames.length,'frames');
       assert.ok(frames.length && frames.every(Boolean), 'missing frames or all-white frame');
       assert.equal(report.length,3, 'mast changed between frames');
@@ -117,7 +137,38 @@ async function check(engine, width, reducedMotion) {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
     }
     await session.send('Page.stopScreencast');
-    for (const path of ['/site.css','/site.js','/workspace.css','/help/style.css','/assets/manrope.woff2']) assert.ok(assets.has(path),path);
+    for (const path of ['/site.css','/site.js','/assets/manrope.woff2']) assert.ok(assets.has(path),path);
+    if (!demo) {
+      for (const path of ['/workspace.css','/help/style.css']) assert.ok(assets.has(path),path);
+    } else {
+      assert.equal(await page.locator('#stories .card').count(),4);
+      await page.goto(origin + '/news.html');
+      const links = await page.locator('#grid .card').evaluateAll(nodes => nodes.map(a => a.href));
+      assert.equal(links.length,4);
+      const photos = new Set();
+      for (const link of links) {
+        await page.goto(link);
+        await page.waitForSelector('.panel-one img');
+        assert.equal(await page.locator('a[href^="https://www.facebook.com/"]').count(),1);
+        for (const panel of ['one','two']) {
+          if (panel === 'two') await page.locator('#first-panel').press('ArrowRight');
+          const image = page.locator('.panel-'+panel+' img');
+          assert.ok(await image.isVisible());
+          const src = await image.evaluate(async img => {
+            await img.decode();
+            const box = img.getBoundingClientRect();
+            if (img.src !== img.closest('a').href || img.naturalWidth < 580 ||
+                Math.abs(box.width-box.height)>1 || box.right > innerWidth ||
+                document.documentElement.scrollWidth > innerWidth || getComputedStyle(img).objectFit !== 'contain')
+              throw Error('Panel geometry or link failed '+img.src);
+            return img.src;
+          });
+          photos.add(src);
+        }
+      }
+      assert.equal(photos.size,8);
+      console.log(width,reducedMotion,'4 articles, 8 decoded square panels');
+    }
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 }

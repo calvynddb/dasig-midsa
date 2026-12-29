@@ -27,7 +27,8 @@ class Command(BaseCommand):
                 continue
             asset = MediaAsset.objects.filter(file="covers/" + path.name).first()
             if asset and (asset.created_at >= cutoff or asset.article_set.exists() or
-                          asset.revisions.exists() or asset.highlights.exists()):
+                          asset.revisions.exists() or asset.highlights.exists() or
+                          asset.second_articles.exists() or asset.second_revisions.exists()):
                 continue
             self.stdout.write(path.name)
             if apply:

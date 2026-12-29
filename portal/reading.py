@@ -41,7 +41,7 @@ def headline(title):
 def summaries(stories):
     # Keep even very long bodies out of list queries.
     rows = list(stories.only("slug", "title", "published_at", "featured", "excerpt", "alt",
-                             "external_cover", "category__name", "cover__file"))
+                             "external_cover", "second_id", "category__name", "cover__file"))
     for row in rows:
         row.image = picture(row)
         row.headline = headline(row.title)
@@ -49,6 +49,9 @@ def summaries(stories):
 
 
 def home(live, params):
+    if settings.DEMO:
+        return dict(title="MIDSA Bulletin", path="/", stories=live[:4],
+                    description="MIDSA Bulletin reports by event date.")
     entries = HighlightRevision.published().annotate(article_slug=HighlightRevision.live_slug()).select_related(
         "cover").only("title", "description", "target", "article_id", "cover__file", "alt", "credit")
     stories = summaries(live.order_by("-featured", "-published_at", "-id")[:4])
@@ -72,22 +75,33 @@ def filters(params):
 
 def archive(live, params):
     state = filters(params)
-    categories = dict(live.order_by("category__name").values_list(
-        "category__slug", "category__name").distinct())
-    years = [str(day.year) for day in live.dates("published_at", "year", order="DESC")]
+    if settings.DEMO:
+        categories = {item.category.slug: item.category.name for item in live}
+        years = sorted({str(item.published_at.year) for item in live}, reverse=True)
+    else:
+        categories = dict(live.order_by("category__name").values_list(
+            "category__slug", "category__name").distinct())
+        years = [str(day.year) for day in live.dates("published_at", "year", order="DESC")]
     notices = []
     results = live
     for key, options, field in (("category", categories, "category__slug"),
                                 ("year", years, "published_at__year")):
         if key in state:
             if state[key] in options:
-                results = results.filter(**{field: state[key]})
+                if settings.DEMO:
+                    results = [item for item in results if state[key] == (
+                        item.category.slug if key == "category" else str(item.published_at.year))]
+                else:
+                    results = results.filter(**{field: state[key]})
             else:
                 label = "years" if key == "year" else "categories"
                 notices.append(f"That {key} is unavailable. Showing all {label}.")
                 del state[key]
     if q := state.get("q"):
-        results = results.filter(Q(title__icontains=q) | Q(excerpt__icontains=q))
+        if settings.DEMO:
+            results = [item for item in results if q.casefold() in (item.title + " " + item.excerpt).casefold()]
+        else:
+            results = results.filter(Q(title__icontains=q) | Q(excerpt__icontains=q))
     page = Paginator(results, 9).get_page(state.pop("page", "1"))
     query = urlencode(state)
     if page.number > 1:
@@ -98,7 +112,7 @@ def archive(live, params):
                 years=years, state=state, notices=notices, page=page,
                 active_category=categories.get(state.get("category")),
                 filter_count=sum(key in state for key in ("category", "year")),
-                query=query, suffix=suffix, stories=summaries(page.object_list))
+                query=query, suffix=suffix, stories=page.object_list if settings.DEMO else summaries(page.object_list))
 
 
 def body_html(body):
@@ -113,24 +127,35 @@ def body_html(body):
 
 
 def article(live, params):
-    story = live.filter(slug=params.get("slug", "")).first()
+    slug = params.get("slug", "")
+    story = (next((item for item in live if item.slug == slug), None) if settings.DEMO
+             else live.select_related("second").filter(slug=slug).first())
     if not story:
         return dict(title="Story not found", status=404)
-    story.image = picture(story)
-    story.headline = headline(story.title)
-    related = live.exclude(pk=story.pk).order_by(
-        Case(When(category_id=story.category_id, then=0), default=1), "-published_at", "-id")
+    if settings.DEMO:
+        related = sorted((item for item in live if item != story), key=lambda item: item.category != story.category)
+    else:
+        story.image = picture(story)
+        if story.second_id:
+            story.second_image = "/uploads/" + Path(story.second.file.name).name
+        story.headline = headline(story.title)
+        related = summaries(live.exclude(pk=story.pk).order_by(
+            Case(When(category_id=story.category_id, then=0), default=1), "-published_at", "-id")[:3])
     return dict(title=story.title, story=story, content="".join(body_html(story.body)),
                 description=story.excerpt or story.body.replace("**", "").replace("## ", "")[:180] or story.title,
                 path="/article.html?" + urlencode({"slug": story.slug}),
-                suffix=urlencode(filters(params)), stories=summaries(related[:3]))
+                suffix=urlencode(filters(params)), stories=related[:3])
 
 
 @never_cache
 @require_safe
 def page(request, section):
     try:
-        live = Article.objects.live().select_related("category", "cover").order_by("-published_at", "-id")
+        if settings.DEMO:
+            from .demo import catalog
+            live = catalog()
+        else:
+            live = Article.objects.live().select_related("category", "cover").order_by("-published_at", "-id")
         context = section(live, request.GET)
     except DatabaseError:
         context = dict(title="News temporarily unavailable", status=503)
@@ -141,4 +166,4 @@ def page(request, section):
         image = getattr(context.get("story"), "image", "") or "/assets/logo.png"
         context["share_image"] = request.build_absolute_uri(image)
     return render(request, f"reading/{section.__name__}.html",
-                  dict(context, section=section.__name__), status=context.get("status", 200))
+                  dict(context, demo=settings.DEMO, section=section.__name__), status=context.get("status", 200))

@@ -1,0 +1,13 @@
+{% extends "reading/base.html" %}
+{% block content %}
+<section class="wrap page">
+  <h1>{{ title }}</h1>
+  {% if title == "Resources" %}
+    <p>The document library is offline in this read-only demo.</p>
+    <a href="/#resources">Browse scholarship links</a>
+  {% else %}
+    <p>This read-only demo cannot accept questions or save requests.</p>
+    <a href="/#help">Find scholarship contacts</a>
+  {% endif %}
+</section>
+{% endblock %}

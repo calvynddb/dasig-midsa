@@ -2,7 +2,7 @@
 
 This Django portal brings together news, a document library, reviewed answers, private support requests and officer accounts. See the [engineering verification matrix](docs/RELEASE-13.md), [architecture](docs/ARCHITECTURE.md) and [design review](docs/MIDSA-DESIGN-REVIEW.md). Publication requires separate approval.
 
-For hosted environments see [Vercel configuration and private storage](docs/VERCEL.md). The SQLite and filesystem instructions below apply to local installations.
+For the four-report read-only preview see [demo setup](docs/VERCEL.md#read-only-proof-of-concept). For hosted environments see [Vercel configuration and private storage](docs/VERCEL.md). The SQLite and filesystem instructions below apply to local installations.
 
 ## Run locally
 

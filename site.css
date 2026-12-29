@@ -297,7 +297,7 @@ figcaption{font-size:.9rem;margin-top:.5rem}
   /* Incoming articles can paint before deferred scripts. Yield to a selected related card on exit. */
   .shared-cover,body:not(:has(.shared-cover)) #article .cover{view-transition-name:story-cover}
   ::view-transition-group(story-cover){animation-duration:.35s;animation-timing-function:cubic-bezier(.2,.7,.2,1)}
-  ::view-transition-old(story-cover),::view-transition-new(story-cover){height:100%;object-fit:cover}
+  ::view-transition-old(story-cover),::view-transition-new(story-cover){height:100%;object-fit:contain}
   /* Keep both snapshots opaque. The sticky mast covers the leading edge. */
   ::view-transition-old(root){animation:none;mix-blend-mode:normal}
   ::view-transition-new(root){animation:page-in .22s ease-out both;mix-blend-mode:normal}
@@ -704,3 +704,15 @@ body:has(>.mast)>footer{margin-top:auto}
 }
 .mast.split-tone .menu{color:var(--blue)}
 .mast.split-tone .menu::before{background:white;border-color:var(--blue)}
+
+/* Publication panels stay legible at their original aspect ratio. */
+.card .paired .ph{aspect-ratio:1}
+.bulletin{min-width:0;border:0;padding:0;margin:0 auto;max-width:46rem;text-align:center}
+.bulletin legend{font-weight:750;margin:auto}
+.bulletin input{accent-color:var(--blue)}
+.bulletin label{display:inline-block;padding:.65rem .9rem .65rem .35rem;cursor:pointer}
+.bulletin input:checked+label{color:var(--blue);font-weight:800}
+.bulletin input:focus-visible+label{outline:2px solid var(--blue)}
+.bulletin a{display:block}
+.bulletin .cover{aspect-ratio:1;max-height:none;object-fit:contain;margin-bottom:.55rem;cursor:zoom-in}
+#first-panel:checked~.panel-two,#second-panel:checked~.panel-one{display:none}

@@ -84,10 +84,11 @@
     <div class="wrap">
       <div class="desk-heading">
         <h2>Help Desk</h2>
-        <a class="arrow" href="/help/">Search FAQs or ask an officer</a>
+        <a class="arrow" href="/help/">{% if demo %}Help Desk{% else %}Search FAQs or ask an officer{% endif %}</a>
       </div>
       <div class="split">
         <div class="ask">
+          {% if demo %}<h3>Contact MIDSA</h3><p>Questions and officer access are disabled in this read-only demo.</p>{% else %}
           <h3>Ask Pulse</h3>
           <p>Ask a question to find a reviewed FAQ and its source.</p>
           {% if screen_configured %}<p>OpenAI may check a matched public FAQ. Your message stays with MIDSA.</p>{% endif %}
@@ -104,7 +105,7 @@
           </form>
           <script defer src="/help/ask.js"></script>
           {% endif %}
-          <a href="/help/contact/">Ask an officer</a>
+          <a href="/help/contact/">Ask an officer</a>{% endif %}
         </div>
         <div>
           <h3>Scholarship concerns</h3>

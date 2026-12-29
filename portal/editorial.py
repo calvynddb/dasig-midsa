@@ -56,6 +56,9 @@ class StoryForm(forms.Form):
     image = forms.FileField(required=False, label="New cover", help_text="JPG, PNG, GIF or WebP up to 5 MB.")
     remove = forms.BooleanField(required=False, label="Remove current cover")
     alt = forms.CharField(max_length=240, required=False, label="Cover description")
+    second_upload = forms.FileField(required=False, label="Second panel (optional, up to 5 MB)")
+    second_alt = forms.CharField(max_length=240, required=False, label="Second panel description")
+    remove_second = forms.BooleanField(required=False, label="Remove second panel")
     caption = forms.CharField(max_length=240, required=False)
     credit = forms.CharField(max_length=200, required=False, label="Image credit")
 
@@ -90,6 +93,17 @@ class StoryForm(forms.Form):
             for key in ("alt", "credit"):
                 if not data.get(key):
                     self.add_error(key, "Required with a cover.")
+        second = data.get("second_upload")
+        data["second"] = "" if data.get("remove_second") else self.initial.get("second", "")
+        if second and data.get("remove_second"):
+            self.add_error("second_upload", "Choose replacement or removal.")
+        if second and second.size > settings.DATA_UPLOAD_MAX_MEMORY_SIZE:
+            self.add_error("second_upload", "Choose a file up to 5 MB.")
+        if second or data["second"]:
+            if not (upload or data["cover"]):
+                self.add_error("image", "Keep a cover or remove both panels.")
+            if not data.get("second_alt"):
+                self.add_error("second_alt", "Describe the second panel.")
         return data
 
 
@@ -135,29 +149,32 @@ def category_create(request, edit, publish):
     return redirect("news-queue")
 
 
-def record(story, number, user, action, state, data, cover):
+def record(story, number, user, action, state, data, cover, second):
     ArticleRevision.objects.create(article=story, number=number, actor=user,
                                    actor_name=user.get_username() if user else "",
-                                   action=action, state=state, snapshot=data, cover=cover)
+                                   action=action, state=state, snapshot=data, cover=cover, second=second)
 
 
 def write(request, story, latest, current, action, form):
     # The unique next number rejects concurrent submissions, including on SQLite.
     number = latest.number if latest else 0
     data = current.copy()
-    asset = None
+    uploads = []
     try:
         with transaction.atomic():
             if story and not latest:
-                record(story, 1, None, "Original", story.status, current, story.cover)
+                record(story, 1, None, "Original", story.status, current, story.cover, story.second)
                 number = 1
             if action in ("submit", "save"):
                 data = form.cleaned_data.copy()
-                if upload := data.pop("image", None):
+                for key, field in (("image", "cover"), ("second_upload", "second")):
+                    if not (upload := data.pop(key, None)):
+                        continue
                     asset = media.store(upload.read(), upload.name)
+                    uploads.append(asset)
                     asset.uploaded_by = request.user
                     asset.save(update_fields=["uploaded_by"])
-                    data["cover"] = "/uploads/" + asset.file.name.split("/")[-1]
+                    data[field] = "/uploads/" + asset.file.name.split("/")[-1]
             elif action == "restore":
                 source = get_object_or_404(story.revisions, number=int(request.POST.get("source", "")))
                 data = source.snapshot.copy()
@@ -170,6 +187,7 @@ def write(request, story, latest, current, action, form):
                 story.status = "draft"
                 story.save(update_fields=["status", "updated_at"])
                 cover = latest.cover if latest else story.cover
+                second = latest.second if latest else story.second
             else:
                 fields = news.clean(data, story.slug if story else None)
                 if (action in ("submit", "approve") and story and story.status == "published"
@@ -178,7 +196,7 @@ def write(request, story, latest, current, action, form):
                                      "or an earlier date. Return a pending correction to draft to change its date.")
                 candidate = Article(**fields)
                 data = news.serialize(candidate)
-                cover = candidate.cover
+                cover, second = candidate.cover, candidate.second
                 if not story:
                     story = candidate
                     story.owner = request.user
@@ -187,10 +205,10 @@ def write(request, story, latest, current, action, form):
                     for key, value in fields.items():
                         setattr(story, key, value)
                     story.save()
-            record(story, number + 1, request.user, action, state, data, cover)
+            record(story, number + 1, request.user, action, state, data, cover, second)
             return story
     except Exception:
-        if asset:
+        for asset in uploads:
             asset.file.delete(save=False)
         raise
 

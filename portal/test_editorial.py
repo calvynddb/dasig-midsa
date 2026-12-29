@@ -210,3 +210,30 @@ class EditorialTests(TestCase):
                 if method == self.reader.get:
                     self.assertEqual(b"".join(response.streaming_content), raw)
             self.assertEqual(method(replacement).status_code, 404)
+
+    def test_publication_panels(self):
+        raw = (settings.BASE_DIR / "assets/logo.png").read_bytes()
+        def upload():
+            return SimpleUploadedFile("test.png", raw, "image/png")
+
+        invalid = dict(self.data, second_upload=upload(), second_alt="Continuation")
+        self.assertEqual(self.client.post(self.new, invalid).status_code, 400)
+        self.create(image=upload(), alt="First", credit="Editor", second_upload=upload(),
+                    second_alt="Continuation")
+        second = news.serialize(self.story)["second"]
+        self.assertEqual(self.reader.get(second).status_code, 404)
+        self.assertContains(self.client.get(self.url), second)
+        self.client.force_login(self.publisher)
+        self.decide("approve", 1)
+        self.assertEqual(self.reader.get(second).status_code, 200)
+        detail = "/article.html?slug=" + self.story.slug
+        self.assertContains(self.reader.get(detail), "second-panel")
+        self.client.force_login(self.writer)
+        correction = dict(self.data, version=2, remove_second=True, alt="First", credit="Editor")
+        self.assertEqual(self.client.post(self.url, correction).status_code, 302)
+        self.assertEqual(self.reader.get(second).status_code, 200)
+        self.client.force_login(self.publisher)
+        self.decide("approve", 3)
+        self.assertEqual(self.reader.get(second).status_code, 404)
+        self.assertNotContains(self.reader.get(detail), "second-panel")
+        self.assertContains(self.reader.get(detail), 'class="cover"', count=1)

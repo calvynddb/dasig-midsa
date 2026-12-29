@@ -28,13 +28,15 @@ def serialize(article, editor=True):
                 publishedAt=article.published_at.isoformat(),
                 cover="/uploads/" + Path(article.cover.file.name).name
                 if article.cover_id else article.external_cover)
+    if article.second_id:
+        item.update(second="/uploads/" + Path(article.second.file.name).name, second_alt=article.second_alt)
     if editor:
         item["status"] = article.status
     return item
 
 
 def feed(editor=False):
-    stories = Article.objects.select_related("category", "cover").order_by("id")
+    stories = Article.objects.select_related("category", "cover", "second").order_by("id")
     if not editor:
         stories = stories.live()
     data = {"categories": list(Category.objects.order_by("id").values("slug", "name")),
@@ -81,10 +83,21 @@ def clean(data, old=None, *, categories=None, covers=None):
             validate_external_cover(url)
         except ValidationError:
             raise ValueError("Cover must be an uploaded image or an https:// link.") from None
+    second = None
+    second_alt = ""
+    if data.get("second"):
+        match = LOCAL.fullmatch(str(data["second"]))
+        second_alt = str(data.get("second_alt") or "").strip()
+        if not match or covers is not None or not (cover or url) or not 0 < len(second_alt) <= 240:
+            raise ValueError("A second panel needs a cover, an uploaded image and a description.")
+        second = MediaAsset.objects.filter(file="covers/" + match[1]).first()
+        if not second or second == cover or not second.file.storage.exists(second.file.name):
+            raise ValueError("Choose a separate, available second image.")
     pub = str(data.get("publishedAt") or today())
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", pub):
         raise ValueError("Invalid date.")
     return dict(fields, slug=slug, category=category, cover=cover, external_cover=url,
+                second=second, second_alt=second_alt,
                 published_at=date.fromisoformat(pub), featured=bool(data.get("featured")),
                 status="published" if data.get("status") == "published" else "draft")
 

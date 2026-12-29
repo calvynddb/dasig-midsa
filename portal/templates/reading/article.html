@@ -10,14 +10,31 @@
     {% else %}
       <h1>{{ story.headline }}</h1>
       <a class="topic" href="/news.html?category={{ story.category.slug|urlencode }}">{{ story.category.name }}</a>
-      <p class="byline">{% if story.author %}By {{ story.author }} · {% endif %}<time datetime="{{ story.published_at|date:'Y-m-d' }}">{{ story.published_at|date:"F j, Y" }}</time></p>
+      <p class="byline">{% if story.author %}By {{ story.author }} · {% endif %}{% if demo %}Event date · {% endif %}<time datetime="{{ story.published_at|date:'Y-m-d' }}">{{ story.published_at|date:"F j, Y" }}</time></p>
       {% if story.excerpt and story.excerpt != story.title and story.excerpt != story.body %}<p class="summary">{{ story.excerpt }}</p>{% endif %}
 
       <figure class="story-figure">
+        {% if story.second_image %}
+        <fieldset class="bulletin">
+          <legend>Publication panels</legend>
+          <input type="radio" name="panel" id="first-panel" checked><label for="first-panel">1 of 2</label>
+          <input type="radio" name="panel" id="second-panel"><label for="second-panel">2 of 2</label>
+          <a class="panel-one" href="{{ story.image }}">
+            {% include "reading/cover.html" with entry=story full=True %}
+            Open panel 1 at full size
+          </a>
+          <a class="panel-two" href="{{ story.second_image }}">
+            <img class="cover" src="{{ story.second_image }}" alt="{{ story.second_alt }}">
+            Open panel 2 at full size
+          </a>
+        </fieldset>
+        {% else %}
         {% include "reading/cover.html" with entry=story full=True %}
+        {% endif %}
         {% if story.image and story.caption or story.image and story.credit %}<figcaption>{{ story.caption }}{% if story.credit %} <span>Credit: {{ story.credit }}</span>{% endif %}</figcaption>{% endif %}
       </figure>
       <div class="prose">{{ content|safe }}</div>
+      {% if story.source %}<p><a href="{{ story.source }}" rel="noreferrer">Original MIDSA Bulletin report on Facebook</a></p>{% endif %}
     {% endif %}
   </article>
   {% if stories %}

@@ -60,13 +60,16 @@ def inventory(root):
                 WHERE v.resource_id != r.id OR v.approved_at IS NULL OR v.approved_by_id IS NULL
                 LIMIT 1""").fetchone():
             raise CommandError("Invalid current resource version or approval.")
-        for snapshot, name, slug in conn.execute("""
-                SELECT r.snapshot, m.file, a.slug FROM portal_articlerevision r
+        for snapshot, name, slug, second in conn.execute("""
+                SELECT r.snapshot, m.file, a.slug, s.file FROM portal_articlerevision r
                 JOIN portal_article a ON a.id = r.article_id
+                LEFT JOIN portal_mediaasset s ON s.id = r.second_id
                 LEFT JOIN portal_mediaasset m ON m.id = r.cover_id"""):
             data = json.loads(snapshot)
             if not isinstance(data, dict) or data.get("slug") != slug:
                 raise CommandError("Invalid article revision address.")
+            if data.get("second", "") != ("/uploads/" + Path(second).name if second else ""):
+                raise CommandError("Invalid second panel.")
             cover = data.get("cover", "")
             if (not isinstance(cover, str) or (name and cover != "/uploads/" + Path(name).name)
                     or (not name and cover.startswith("/uploads/"))):

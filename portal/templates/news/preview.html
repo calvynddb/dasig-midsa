@@ -6,6 +6,7 @@
 {% if current.cover %}<figure>
 {% if local %}<img src="{{ current.cover }}" alt="{{ current.alt }}">
 {% else %}<p>External cover withheld from preview for privacy.</p><p>{{ current.cover }}</p>{% endif %}
+{% if current.second %}<img src="{{ current.second }}" alt="{{ current.second_alt }}">{% endif %}
 <figcaption>{{ current.caption }}{% if current.credit %} · {{ current.credit }}{% endif %}</figcaption>
 </figure>{% endif %}
 <div class="prose">{% for heading, parts in blocks %}

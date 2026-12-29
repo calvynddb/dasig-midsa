@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import DatabaseError
+from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
@@ -23,7 +24,7 @@ def static_file(request, name):
 def cover(request, name):
     try:
         asset = MediaAsset.objects.get(file="covers/" + name)
-        if not (Article.objects.live().filter(cover=asset).exists() or newsroom(request)
+        if not (Article.objects.live().filter(Q(cover=asset) | Q(second=asset)).exists() or newsroom(request)
                 or HighlightRevision.published().filter(cover=asset).exists()):
             raise Http404
         return FileResponse(asset.file.open("rb"), content_type=asset.content_type)
@@ -36,7 +37,7 @@ def cover(request, name):
 def security_headers(get_response):
     from .recovery import HOLD
 
-    def protect(request):
+    def local_response(request):
         try:
             (settings.DATA_DIR / HOLD).stat()
         except FileNotFoundError:
@@ -45,6 +46,10 @@ def security_headers(get_response):
             response = HttpResponse("Service unavailable.", status=503)
         else:
             response = HttpResponse("Service paused for recovery.", status=503)
+        return response
+
+    def protect(request):
+        response = get_response(request) if settings.DEMO else local_response(request)
         if response.status_code == 503:
             response["Cache-Control"] = "no-store"
         response.setdefault("Content-Security-Policy", (

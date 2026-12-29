@@ -1,5 +1,5 @@
 {% comment %}Keep the same illustration across listing, detail and return transitions.{% endcomment %}
-<div class="story-frame">
+<div class="story-frame{% if entry.second_image or entry.second_id %} paired{% endif %}">
   <img class="{% if full %}cover{% else %}ph{% endif %}"
        src="{% if entry.image %}{{ entry.image }}{% else %}/assets/edition-{% if entry.pk|divisibleby:3 %}0{% elif entry.pk|add:1|divisibleby:3 %}1{% else %}2{% endif %}.webp{% endif %}"
        alt="{% if entry.image %}{{ entry.alt }}{% endif %}"

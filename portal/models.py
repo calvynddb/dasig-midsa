@@ -52,6 +52,9 @@ class Article(models.Model):
     published_at = models.DateField()
     featured = models.BooleanField(default=False)
     cover = models.ForeignKey(MediaAsset, null=True, blank=True, on_delete=models.PROTECT)
+    second = models.ForeignKey(MediaAsset, null=True, blank=True, on_delete=models.PROTECT,
+                               related_name="second_articles")
+    second_alt = models.CharField(max_length=240, blank=True)
     external_cover = models.TextField(blank=True, validators=[validate_external_cover])
     alt = models.CharField(max_length=240, blank=True)
     caption = models.CharField(max_length=240, blank=True)
@@ -103,6 +106,7 @@ class ArticleRevision(models.Model):
     state = models.CharField(max_length=12)
     snapshot = models.JSONField()
     cover = models.ForeignKey(MediaAsset, null=True, on_delete=models.PROTECT, related_name="revisions")
+    second = models.ForeignKey(MediaAsset, null=True, on_delete=models.PROTECT, related_name="second_revisions")
 
     class Meta:
         ordering = ["-number"]
