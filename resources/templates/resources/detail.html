@@ -1,17 +1,29 @@
 {% extends "workspace.html" %}
 {% block title %}{{ v.title }}{% endblock %}
 {% block content %}
-<a href="{% url 'resource-library' %}">All resources</a>
-<article class="panel">
-  <span class="badge">{{ v.category }}</span>
-  <h1>{{ v.title }}</h1>
-  <p>{{ v.issuer }} · Version {{ v.number }} · Effective {{ v.effective }}</p>
-  {{ v.summary|linebreaks }}
-  <p class="meta">Checked {{ v.approved_at|date }} · Review due {{ v.review_due }}{% if v.expires %} · Expires {{ v.expires }}{% endif %}</p>
-  <div class="actions">
-    <a class="button" rel="noreferrer" href="{{ v.source_url }}">Official source from {{ v.issuer }}</a>
-    {% if v.size %}<a href="{% url 'resource-download' v.pk %}">Download {{ v.get_file_format_display }} ({{ v.size|filesizeformat }})</a>{% endif %}
-  </div>
-</article>
-<a href="/help/">Ask the Help Desk</a>
+<div class="public-document">
+  <a class="resource-link" href="{% url 'resource-library' %}"><span aria-hidden="true">←&nbsp;</span>All resources</a>
+  <article class="resource-detail">
+    <header>
+      <p>{{ v.category }}</p>
+      <h1>{{ v.title }}</h1>
+      <p>{{ v.issuer }}</p>
+    </header>
+    <div class="document-copy">
+      {{ v.summary|linebreaks }}
+      <div class="actions">
+        {% if v.size %}<a class="button" href="{% url 'resource-download' v.pk %}">Download {{ v.get_file_format_display }} ({{ v.size|filesizeformat }})</a>{% endif %}
+        <a{% if not v.size %} class="button"{% endif %} rel="noreferrer" href="{{ v.source_url }}"><span>Official source from {{ v.issuer }}</span><span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+    <dl>
+      <div><dt>Version</dt><dd>{{ v.number }}</dd></div>
+      <div><dt>Effective</dt><dd>{{ v.effective }}</dd></div>
+      <div><dt>Checked</dt><dd>{{ v.approved_at|date }}</dd></div>
+      <div><dt>Review due</dt><dd>{{ v.review_due }}</dd></div>
+      {% if v.expires %}<div><dt>Expires</dt><dd>{{ v.expires }}</dd></div>{% endif %}
+    </dl>
+  </article>
+  <a class="resource-link" href="/help/">Ask the Help Desk&nbsp;<span aria-hidden="true">→</span></a>
+</div>
 {% endblock %}

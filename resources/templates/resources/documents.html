@@ -1,27 +1,43 @@
 {% extends "workspace.html" %}
 {% block title %}Documents{% endblock %}
 {% block content %}
-<h1>Documents</h1>
-<div class="actions"><a class="button" href="{% url 'document-new' %}">New document</a>
-<a href="{% url 'resource-library' %}">Public library</a></div>
-<form class="filters">
+<div class="actions document-actions">
+  <h1>Documents</h1>
+  <a class="button" href="{% url 'document-new' %}">New document</a>
+  <a href="{% url 'resource-library' %}">Public library</a>
+</div>
+<form class="filters document-search">
   <label>Title, address or category <input type="search" name="q" value="{{ q }}" maxlength="150"></label>
-  <button>Search</button>{% if q %}<a href="{% url 'documents' %}">Clear</a>{% endif %}
+  <button>Search</button>{% if q %}<a href="{% url 'documents' %}">Clear filters</a>{% endif %}
 </form>
-<div class="stack">
+{% if page %}
+<div class="document-list">
 {% for v in page %}
-<article class="panel">
-  <h2><a href="{% url 'document-edit' v.resource.slug %}">{{ v.title }}</a></h2>
-  <p>{{ v.category }} · Version {{ v.number }} by {{ v.created_by }} · {{ v.get_audience_display }}</p>
-  {% if not v.approved_at %}<span class="badge">Awaiting approval</span>{% endif %}
-  {% with c=v.resource.current %}
-    {% if c %}<p>Approved version {{ c.number }} · {{ c.get_audience_display }} ·
-      {% if c.review_due <= today or c.expires and c.expires <= today %}Withdrawn from search. Submit an update.
-      {% else %}Review due {{ c.review_due }}{% endif %}</p>
-    {% elif v.approved_at %}<p>Archived</p>{% endif %}
+{% with c=v.resource.current %}
+<article class="document-row">
+  <div>
+    <h2><a href="{% url 'document-edit' v.resource.slug %}">{{ v.title }}</a></h2>
+    <p class="document-author">{{ v.category }}&nbsp;· Submitted by {{ v.created_by }}</p>
+    {% if not v.approved_at %}
+      <p><strong>Awaiting approval</strong> for v{{ v.number }} ({{ v.get_audience_display }})</p>
+    {% elif not c %}
+      <p>Archived v{{ v.number }} ({{ v.get_audience_display }})</p>
+    {% endif %}
+    {% if c %}
+      <p>{% if c.pk != v.pk %}Current: {% endif %}{{ c.get_audience_display }}&nbsp;· v{{ c.number }} approved</p>
+      {% if c.review_due <= today or c.expires and c.expires <= today %}
+        <p class="document-withdrawn">Withdrawn from search. Submit an update.</p>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% with due=c.review_due|default:v.review_due %}
+  <p>{% if c and c.pk != v.pk %}Current review due{% elif not c and v.approved_at %}Review date{% else %}Review due{% endif %}
+    <time datetime="{{ due|date:'Y-m-d' }}">{{ due|date:"j M Y" }}</time></p>
   {% endwith %}
 </article>
-{% empty %}<p>No documents found.</p>{% endfor %}
+{% endwith %}
+{% endfor %}
 </div>
+{% else %}<p>No documents found.</p>{% endif %}
 {% include "resources/pages.html" %}
 {% endblock %}

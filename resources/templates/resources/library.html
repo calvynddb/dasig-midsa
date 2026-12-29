@@ -1,10 +1,17 @@
 {% extends "workspace.html" %}
 {% block title %}Resources{% endblock %}
 {% block content %}
-<h1>Resources</h1>
-<p>Find current forms and guides by topic or issuing office.</p>
-<form class="filters" method="get">
-  <label>Search resources <input type="search" name="q" value="{{ q }}" maxlength="150"></label>
+<div class="public-library">
+<header>
+  <h1>Resources</h1>
+  <p>Find current forms and guides by topic or issuing office.</p>
+</header>
+{% if not categories %}
+<p role="status" class="library-status">No current forms or guides are posted.</p>
+<div class="actions"><a class="button" href="/help/">Visit the Help Desk<span aria-hidden="true">&#8594;</span></a></div>
+{% else %}
+<form class="filters library-filters" method="get" role="search" aria-label="Resources">
+  <label>Search resources <input type="search" name="q" value="{{ q }}" maxlength="150" placeholder="Title, topic or office"></label>
   <label>Category
     <select name="category">
       <option value="">All categories</option>
@@ -12,21 +19,32 @@
       {% for name in categories %}<option{% if name == category %} selected{% endif %}>{{ name }}</option>{% endfor %}
     </select>
   </label>
-  <button>Search</button>
-  {% if q or category %}<a href="{% url 'resource-library' %}">Reset filters</a>{% endif %}
+  <button type="submit">Search</button>
+  {% if q or category %}<a href="{% url 'resource-library' %}">Clear filters</a>{% endif %}
 </form>
-<div class="stack">
+{% if page %}
+<p class="result-count" role="status">{{ page.paginator.count }} resource{{ page.paginator.count|pluralize }}</p>
+<div class="library-list">
 {% for v in page %}
-<article class="panel">
-  <span class="badge">{{ v.category }}</span>
+<article>
+  <p class="library-category">{{ v.category }}</p>
+  <div>
   <h2><a href="{% url 'resource-detail' v.resource.slug %}">{{ v.title }}</a></h2>
   <p>{{ v.summary|truncatewords:36 }}</p>
-  <p class="meta">{{ v.issuer }} · Version {{ v.number }} · Effective {{ v.effective }}{% if v.size %} · {{ v.get_file_format_display }}, {{ v.size|filesizeformat }}{% endif %}</p>
+  </div>
+  <p class="library-meta">
+    <span>{{ v.issuer }}</span>
+    <span>Version {{ v.number }}</span>
+    <span>Effective <time datetime="{{ v.effective|date:'Y-m-d' }}">{{ v.effective|date:"j M Y" }}</time></span>
+    {% if v.size %}<span class="file-kind">{{ v.get_file_format_display }}, {{ v.size|filesizeformat }}</span>{% else %}<span class="file-kind">Official link</span>{% endif %}
+  </p>
 </article>
-{% empty %}
-  {% if q or category %}<p>No resources match these filters. <a href="{% url 'resource-library' %}">Show all resources</a></p>
-  {% else %}<p>No current resources are available. <a href="/help/">Visit the Help Desk</a></p>{% endif %}
 {% endfor %}
 </div>
 {% include "resources/pages.html" %}
+{% else %}
+<p role="status" class="library-status">No resources match these filters. Try a shorter search or select all categories.</p>
+{% endif %}
+{% endif %}
+</div>
 {% endblock %}

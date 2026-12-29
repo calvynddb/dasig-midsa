@@ -12,7 +12,7 @@ class AddressForm(forms.ModelForm):
         model = Resource
         fields = ["slug"]
         labels = {"slug": "Permanent address"}
-        help_texts = {"slug": "Use letters, numbers and hyphens, for example application-guide."}
+        help_texts = {"slug": "Enter the link ending using letters, numbers and hyphens. For example, application-guide gives /resources/application-guide/."}
 
 
 class VersionForm(forms.ModelForm):
