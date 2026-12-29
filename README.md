@@ -6,7 +6,7 @@ For the four-report read-only preview see [demo setup](docs/VERCEL.md#read-only-
 
 ## Run locally
 
-Use Python 3.12 from the repository root. On Windows with PowerShell, run
+Use Python 3.13 from the repository root. On Windows with PowerShell, run
 
 ~~~powershell
 python -m venv .venv
@@ -26,7 +26,7 @@ export PYTHON="$PWD/.venv/bin/python"
 "$PYTHON" -B server.py
 ~~~
 
-If using uv, use `uv venv --python 3.12 .venv` and `uv pip install -r requirements.txt` instead of the venv and pip commands. Set PYTHON as above.
+If using uv, use `uv venv --python 3.13 .venv` and `uv pip install -r requirements.txt` instead of the venv and pip commands. Set PYTHON as above.
 
 Open [the site](http://127.0.0.1:8000/) or [the officer workspace](http://127.0.0.1:8000/officers/). Follow [account bootstrap and turnover](docs/OFFICER-ACCESS.md) to create the first custodian before signing in. Stop with Ctrl+C.
 

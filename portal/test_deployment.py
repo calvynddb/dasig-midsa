@@ -12,6 +12,11 @@ from .storage import PrivateCoverStorage
 
 
 class DeploymentTests(SimpleTestCase):
+    def test_runtime_dependencies_match(self):
+        project = tomllib.loads((settings.BASE_DIR / "pyproject.toml").read_text(encoding="utf-8"))
+        requirements = (settings.BASE_DIR / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        self.assertCountEqual(project["project"]["dependencies"], requirements)
+
     def test_wsgi_target(self):
         with (settings.BASE_DIR / "pyproject.toml").open("rb") as source:
             target = tomllib.load(source)["tool"]["vercel"]["entrypoint"]
