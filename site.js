@@ -147,8 +147,12 @@ document.addEventListener('DOMContentLoaded', () => {
   // Only touch grains passing through the narrow advancing front.
   function fill(progress, previous) {
     const front = progress * (grains.length + 140);
-    const first = Math.max(0, Math.floor(previous * (grains.length + 140)) - 140);
-    for (let i = first; i < Math.min(grains.length, front); i++) {
+    const prior = previous * (grains.length + 140);
+    const first = Math.max(0, Math.floor(prior) - 140);
+    // Removing .forming reveals untouched grains on jumps and preference
+    // changes. Only the previous moving edge needs its inline styles settled.
+    const end = Math.min(grains.length, progress === 1 ? prior : front);
+    for (let i = first; i < end; i++) {
       // Keep the last grain moving until the whole reveal is complete.
       const delay = i === grains.length - 1 ? 49 : i * 37 % 48;
       const t = Math.min(1, Math.max(0, (front - i - delay) / 92));
@@ -161,7 +165,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (progress <= state.progress) return;
     if (item === dots) fill(progress, state.progress);
     else if (item === count?.parentElement) {
-      count.textContent = progress === 1 ? total : Math.floor(total * progress);
+      const value = String(progress === 1 ? total : Math.floor(total * progress));
+      if (count.textContent !== value) count.textContent = value;
     } else {
       state.shift = 20 * (1 - progress);
       item.style.translate = progress === 1 ? '' : '0 ' + state.shift + 'px';
@@ -194,6 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     for (const [item, state] of pending) {
       const visual = bounds(item);
+      if (visual.top >= bottom) continue;
       const section = state.section && bounds(state.section);
       const block = bounds(state.block);
       // Start at the visual itself. Wait for the containing section to fit,
@@ -233,7 +239,8 @@ if (mast) {
     for (const band of bands) {
       const {top, bottom} = band.getBoundingClientRect();
       const start = band.matches('.hero') ? 0 : top;
-      if (start < height && bottom > 0) {
+      if (start >= height) break; // Remaining bands are farther down the page.
+      if (bottom > 0) {
         whiteStart = Math.min(whiteStart, Math.max(0, start));
         whiteEnd = Math.min(height, bottom);
         if (whiteStart === 0 && whiteEnd === height) break;
@@ -258,15 +265,20 @@ function trackCurrent(container) {
   const line = document.createElement('i');
   line.className = 'route-line';
   line.setAttribute('aria-hidden', 'true');
+  let slide;
+  reduced.addEventListener('change', () => {
+    if (reduced.matches) slide?.cancel();
+  });
   function place(previous) {
     const active = container.querySelector('a[aria-current]');
     if (!active) return line.remove();
     if (active === line.parentElement) return;
     const before = (line.isConnected ? line : previous)?.getBoundingClientRect();
+    slide?.cancel();
     active.append(line);
     if (!before?.width || reduced.matches || !line.animate) return;
     const after = line.getBoundingClientRect();
-    if (after.width) line.animate([
+    if (after.width) slide = line.animate([
       {transform:'translateX(' + (before.left - after.left) + 'px) scaleX(' + before.width / after.width + ')'},
       {transform:'none'}
     ], {duration:360,easing:'cubic-bezier(.2,.7,.25,1)'});
@@ -329,14 +341,22 @@ function setupPrograms(rail) {
   controls.hidden = false;
 
   // A card changes ends only after it is entirely outside the viewport.
+  const clipped = new Set();
+  const photos = originals.map(card => !!card.querySelector('.print:not(.program-placeholder) img'));
   function draw() {
     const half = cards.length / 2;
+    const clear = Math.min(step * .55, halfWidth * .42);
     cards.forEach((card, i) => {
       const distance = wrap(i - position + half, cards.length) - half;
       const x = distance * step;
+      // Leave a margin for the outline and shadow before skipping writes.
+      if (Math.abs(x) > halfWidth + step / 2 + 32) {
+        if (clipped.has(card)) return;
+        clipped.add(card);
+      } else clipped.delete(card);
       card.style.transform = 'translateX(' + x + 'px)';
+      if (!photos[i % count]) return;
       // Soften only the photo, leaving the text and square geometry unchanged.
-      const clear = Math.min(step * .55, halfWidth * .42);
       const t = Math.max(0, Math.min(1, (Math.abs(x) - clear) / (halfWidth - clear)));
       const edge = t * t * (3 - 2 * t);
       card.style.setProperty('--softness', (edge * 1.6).toFixed(2) + 'px');
@@ -344,6 +364,7 @@ function setupPrograms(rail) {
     });
   }
   function size() {
+    clipped.clear();
     halfWidth = rail.clientWidth / 2;
     step = originals[0].getBoundingClientRect().width + 14;
     const needed = Math.ceil((rail.clientWidth / step + 2) / count) * count;
@@ -432,7 +453,10 @@ function setupPrograms(rail) {
     const card = event.target.closest('article');
     if (card && focused) {
       const index = originals.indexOf(card);
-      go(index + count * Math.round((position - index) / count));
+      // Rebase by whole cycles so the focused original, not a hidden copy,
+      // occupies the nearest matching slot even after wrapping.
+      position -= count * Math.round((position - index) / count);
+      go(index);
     }
   });
   section.addEventListener('focusout', () => {
@@ -451,7 +475,7 @@ function setupPrograms(rail) {
   rail.addEventListener('dragstart', event => event.preventDefault());
   rail.addEventListener('pointerdown', event => {
     if (event.button || !event.isPrimary) return;
-    drag = {x:event.clientX, position, id:event.pointerId};
+    drag = {x:event.clientX, y:event.clientY, position, id:event.pointerId};
     moved = false;
     goal = null;
     speed = fromSpeed = targetSpeed = 0;
@@ -459,7 +483,7 @@ function setupPrograms(rail) {
   rail.addEventListener('pointermove', event => {
     if (drag?.id !== event.pointerId) return;
     const dx = drag.x - event.clientX;
-    if (!moved && Math.abs(dx) < 6) return;
+    if (!moved && (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(event.clientY - drag.y))) return;
     moved = true;
     rail.setPointerCapture(event.pointerId);
     position = drag.position + dx / step;
@@ -468,7 +492,10 @@ function setupPrograms(rail) {
   function release(event) {
     if (drag?.id !== event.pointerId) return;
     const delta = position - drag.position;
-    if (moved) go(Math.round(drag.position) + (Math.round(delta) || Math.sign(delta)));
+    if (moved && event.type === 'pointercancel') {
+      position = drag.position;
+      draw();
+    } else if (moved) go(Math.round(drag.position) + (Math.round(delta) || Math.sign(delta)));
     drag = null;
     wake();
   }
