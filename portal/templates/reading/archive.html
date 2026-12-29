@@ -2,18 +2,23 @@
 {% block content %}
 <div class="archive-head">
   <div class="wrap">
-    <h1>News archive</h1>
+    <h1>News <span>archive</span></h1>
     {% if categories %}
     <form role="search" action="/news.html#results">
       <label>Search news<input id="q" name="q" type="search" value="{{ state.q }}" maxlength="300" placeholder="Title or summary"></label>
-      <label>Category<select name="category">
-        <option value="">All categories</option>
-        {% for key, name in categories.items %}<option value="{{ key }}"{% if state.category == key %} selected{% endif %}>{{ name }}</option>{% endfor %}
-      </select></label>
-      <label>Year<select name="year">
-        <option value="">All years</option>
-        {% for year in years %}<option{% if state.year == year %} selected{% endif %}>{{ year }}</option>{% endfor %}
-      </select></label>
+      <details{% if filter_count %} open{% endif %}>
+        <summary>Filters{% if filter_count %} ({{ filter_count }}){% endif %}</summary>
+        <div class="news-filters">
+          <label>Category<select name="category">
+            <option value="">All categories</option>
+            {% for key, name in categories.items %}<option value="{{ key }}"{% if state.category == key %} selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select></label>
+          <label>Year<select name="year">
+            <option value="">All years</option>
+            {% for year in years %}<option{% if state.year == year %} selected{% endif %}>{{ year }}</option>{% endfor %}
+          </select></label>
+        </div>
+      </details>
       <button class="button">Search</button>
     </form>
     {% endif %}
@@ -25,7 +30,7 @@
   {% else %}
     {% for notice in notices %}<p>{{ notice }}</p>{% endfor %}
     <div class="heading">
-      <p role="status" id="count">{{ page.paginator.count }} stor{{ page.paginator.count|pluralize:"y,ies" }}{% if state.q %} for “{{ state.q }}”{% endif %}</p>
+      <p role="status" id="count">{{ page.paginator.count }} stor{{ page.paginator.count|pluralize:"y,ies" }}{% if state.q %} for “{{ state.q }}”{% endif %}{% if active_category %} · {{ active_category }}{% endif %}{% if state.year %} · {{ state.year }}{% endif %}</p>
       {% if state or notices %}<a id="clear" href="/news.html">Clear filters</a>{% endif %}
     </div>
     {% if stories %}<div id="grid" class="news-grid">{% include "reading/cards.html" %}</div>

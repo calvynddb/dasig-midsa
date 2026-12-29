@@ -27,11 +27,31 @@ class Routes(TestCase):
                 self.assertContains(self.client.get(route), "MIDSA")
         self.assertContains(self.client.get("/article.html?slug=test"), "Story not found", status_code=404)
         for route, target in (("/admin.html", "/officers/login/?next=/admin.html"),
-                              ("/about/", "/midsa.html#about"), ("/officers/", "/officers/login/?next=/officers/")):
+                              ("/officers/", "/officers/login/?next=/officers/")):
             self.assertRedirects(self.client.get(route), target, fetch_redirect_response=False)
 
+    def test_about_page(self):
+        response = self.client.get("/about/?ref=home")
+        self.assertContains(response, "<title>About MIDSA | MIDSA</title>")
+        self.assertContains(response, '<link rel="canonical" href="http://testserver/about/">')
+        self.assertContains(response, '<meta property="og:url" content="http://testserver/about/">')
+        self.assertContains(response, '<a href="/about/" aria-current="page">About MIDSA</a>')
+        self.assertContains(response, 'aria-current="page"', count=1)
+        for anchor in ("programs", "join"):
+            self.assertContains(response, f'id="{anchor}"', count=1)
+            self.assertContains(response, f'href="/about/#{anchor}"')
+        for email in ("midsa@g.msuiit.edu.ph", "midsapartnerships@gmail.com"):
+            self.assertContains(response, f'href="mailto:{email}"')
+
+    def test_home_about_links(self):
+        for route in ("/", "/midsa.html"):
+            response = self.client.get(route)
+            self.assertContains(response, 'href="/about/"')
+            for anchor in ("about", "programs", "join"):
+                self.assertContains(response, f'id="{anchor}"', count=1)
+
     def test_shared_security_headers(self):
-        for route in ("/", "/resources/", "/help/", "/officers/login/"):
+        for route in ("/", "/about/", "/resources/", "/help/", "/officers/login/"):
             response = self.client.get(route)
             self.assertContains(response, 'id="contact"')
             self.assertIn("frame-ancestors 'none'", response["Content-Security-Policy"])

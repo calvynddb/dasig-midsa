@@ -1,11 +1,21 @@
 <footer id="contact">
   <div class="wrap">
+    {% if request.path|slice:":10" == "/officers/" %}
+    <nav class="officer-utilities" aria-label="Public links">
+      <a href="/">Public site</a>
+      <a href="/news.html">News</a>
+      <a href="/resources/">Resources</a>
+      <a href="/help/">Help Desk</a>
+      <a href="mailto:midsa@g.msuiit.edu.ph">Email MIDSA</a>
+    </nav>
+    {% else %}
     <div class="foot-grid">
-      <div><a href="/" class="brand"><img src="/assets/logo.png" width="60" height="52" alt="">MIDSA</a>
+      <div><a href="/" class="brand" aria-label="MIDSA home"><span>MIDSA</span></a>
         <p>MSU-IIT DOST Scholars’ Association<br>Iligan City, Philippines</p></div>
-      <div><h2>Explore</h2><a href="/news.html">News</a><a href="/resources/">Resources</a><a href="/midsa.html#programs">Programs</a></div>
-      <div><h2>Contact MIDSA</h2><a href="mailto:midsa@g.msuiit.edu.ph">midsa@g.msuiit.edu.ph</a><a href="/help/">Help Desk</a><a href="/midsa.html#join">Partnerships</a></div>
+      <div><h2>Explore</h2><a href="/news.html">News</a><a href="/resources/">Resources</a><a href="/about/">About MIDSA</a><a href="/about/#programs">Programs</a></div>
+      <div><h2>Contact MIDSA</h2><a href="mailto:midsa@g.msuiit.edu.ph" aria-label="Email MIDSA at midsa@g.msuiit.edu.ph">midsa@g.msuiit.edu.ph</a><a href="/help/">Help Desk</a><a href="/about/#join">Partnerships</a></div>
     </div>
-    <div class="end"><small>© {% now "Y" %} MSU-IIT DOST Scholars’ Association</small><a href="#top">Back to top ↑</a></div>
+    {% endif %}
+    <div class="end"><small>© {% now "Y" %} MSU-IIT DOST Scholars’ Association</small><a href="#top">Back to top&nbsp;<span aria-hidden="true">↑</span></a></div>
   </div>
 </footer>

@@ -8,11 +8,18 @@ from django.core.paginator import Paginator
 from django.db import DatabaseError
 from django.db.models import Case, Q, When
 from django.shortcuts import render
-from django.utils.html import escape
+from django.utils.html import escape, format_html, format_html_join
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
-from .models import Article
+from support.public import Query
+from .models import Article, HighlightRevision
+
+
+# MIDSA organizational publication, page 6. Shared even during news outages.
+ACADEMIC_YEAR = "2026–2027"
+COHORTS = (("Seniors", 244), ("Juniors", 209), ("Sophomores", 205), ("Freshies", 139))
+SCHOLAR_TOTAL = sum(count for _, count in COHORTS)
 
 
 def picture(story):
@@ -21,33 +28,40 @@ def picture(story):
     return story.external_cover
 
 
+def headline(title):
+    # Keep hyphenated words together without changing copied text or metadata.
+    if "-" not in title:
+        return title
+    return format_html_join("", "{}", (
+        (format_html("<span>{}</span>", part) if "-" in part else part,)
+        for part in re.findall(r"\s+|\S+", title)
+    ))
+
+
 def summaries(stories):
     # Keep even very long bodies out of list queries.
     rows = list(stories.only("slug", "title", "published_at", "featured", "excerpt", "alt",
                              "external_cover", "category__name", "cover__file"))
     for row in rows:
         row.image = picture(row)
+        row.headline = headline(row.title)
     return rows
 
 
-def mosaic(live):
-    # Communications clears a particular cover, not every future edit of its story.
-    approved = getattr(settings, "MIDSA_MOSAIC_COVERS", {})
-    if not approved:
-        return []
-    pairs = live.filter(slug__in=approved, cover__isnull=False).values_list(
-        "slug", "cover__checksum", "cover__file"
-    )
-    files = {slug: "/uploads/" + Path(name).name for slug, digest, name in pairs
-             if digest and approved[slug] == digest}
-    return list(dict.fromkeys(files[key] for key in approved if key in files))[:4]
-
-
 def home(live, params):
+    entries = HighlightRevision.published().annotate(article_slug=HighlightRevision.live_slug()).select_related(
+        "cover").only("title", "description", "target", "article_id", "cover__file", "alt", "credit")
+    stories = summaries(live.order_by("-featured", "-published_at", "-id")[:4])
     return dict(title="MSU-IIT DOST Scholars’ Association", path="/",
                 description="MIDSA news, resources and help for MSU-IIT DOST scholars.",
-                stories=summaries(live.order_by("-featured", "-published_at", "-id")[:3]),
-                photos=(mosaic(live) + [None] * 4)[:4])
+                stories=stories, highlights=list(entries), question_form=Query(),
+                screen_configured=settings.HELP_PROVIDER is not None and settings.HELP_PROVIDER_MONTHLY_CALLS > 0)
+
+
+def about(live, params):
+    return dict(title="About MIDSA", path="/about/",
+                description="Meet the MSU-IIT DOST Scholars’ Association, explore our Patriot Scholar "
+                            "values and programs, and contact us about tutoring, events or partnerships.")
 
 
 def filters(params):
@@ -82,6 +96,8 @@ def archive(live, params):
     return dict(title="News archive", description="Search MIDSA news and announcements by category and year.",
                 path="/news.html" + ("?" + suffix if suffix else ""), categories=categories,
                 years=years, state=state, notices=notices, page=page,
+                active_category=categories.get(state.get("category")),
+                filter_count=sum(key in state for key in ("category", "year")),
                 query=query, suffix=suffix, stories=summaries(page.object_list))
 
 
@@ -101,6 +117,7 @@ def article(live, params):
     if not story:
         return dict(title="Story not found", status=404)
     story.image = picture(story)
+    story.headline = headline(story.title)
     related = live.exclude(pk=story.pk).order_by(
         Case(When(category_id=story.category_id, then=0), default=1), "-published_at", "-id")
     return dict(title=story.title, story=story, content="".join(body_html(story.body)),
@@ -116,7 +133,9 @@ def page(request, section):
         live = Article.objects.live().select_related("category", "cover").order_by("-published_at", "-id")
         context = section(live, request.GET)
     except DatabaseError:
-        context = dict(title="News temporarily unavailable", status=503, photos=[None] * 4)
+        context = dict(title="News temporarily unavailable", status=503)
+    if section in (home, about):
+        context.update(dots=[(label, range(count)) for label, count in COHORTS], academic_year=ACADEMIC_YEAR, cohorts=COHORTS, scholar_total=SCHOLAR_TOTAL)
     if "path" in context:
         context["canonical"] = request.build_absolute_uri(context["path"])
         image = getattr(context.get("story"), "image", "") or "/assets/logo.png"

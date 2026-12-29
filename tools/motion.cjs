@@ -11,6 +11,7 @@ module.exports = async function motion(page, geometry) {
   await page.context().addInitScript(() => {
     window.addEventListener('pagereveal', event => {
       window.revealStatus = [!!event.viewTransition,document.readyState,!!window.gsap];
+      window.transitionEnd = event.viewTransition?.finished.catch(() => {});
       event.viewTransition?.ready.then(() => {
         const cover = document.querySelector('#article .cover');
         if (cover) window.shared = getComputedStyle(cover).viewTransitionName;
@@ -18,84 +19,67 @@ module.exports = async function motion(page, geometry) {
       }, error => window.revealStatus.push(error.message));
     });
   });
-  const control = page.locator('.motion');
-  const tile = page.locator('.tiles span').first();
-  const state = value => page.waitForFunction(value =>
-    window.gsap?.getById('mosaic')?.paused() === (value === 'paused'), value);
-  for (const width of [320,1440]) {
-    await page.setViewportSize({width,height:width === 320 ? 640 : 900});
+  const control = page.locator('.launch');
+  for (const [width,height] of [[320,640],[390,844],[1440,900]]) {
+    await page.setViewportSize({width,height});
     await page.goto('/');
     await geometry(page);
-    await state('running');
-    assert.deepEqual(await page.evaluate(() => [gsap.version,ScrollTrigger.version,
-      gsap.getById('mosaic').duration(),document.querySelector('.tiles').getAnimations({subtree:true}).length]),
-      ['3.15.1','3.15.1',14,0]);
+    assert.equal(await page.evaluate(() => gsap.version),'3.15.1');
     const box = await control.boundingBox();
     assert.ok(box.width >= 44 && box.height >= 44);
-    const frames = await page.evaluate(async () => {
-      const tiles = [...document.querySelectorAll('.tiles span')].filter(t => t.offsetWidth);
-      const transforms = tiles.map(() => new Set());
-      const bounds = new Set();
-      const button = document.querySelector('.motion').getBoundingClientRect();
-      const start = performance.now();
-      do {
-        await new Promise(requestAnimationFrame);
-        tiles.forEach((t,i) => transforms[i].add(getComputedStyle(t).transform));
-        const identity = [...document.querySelector('.identity').children].map(n => n.getBoundingClientRect());
-        if (identity.some(r => r.bottom > button.top && r.right > button.left)) throw Error('Control overlaps identity');
-        bounds.add(JSON.stringify(identity));
-      } while (performance.now() - start < 1100);
-      return {width:innerWidth, transforms:transforms.map(s => s.size), identity:bounds.size};
-    });
-    console.log('Motion',JSON.stringify(frames));
-    assert.equal(frames.identity,1);
-    assert.equal(frames.transforms.length,width === 320 ? 4 : 8);
-    assert.ok(frames.transforms.some(n => n > 1) && frames.transforms.includes(1));
+    const identity = await page.locator('.identity').boundingBox();
+    assert.ok(identity.y + identity.height <= box.y + 1);
     await control.press('Space');
-    await state('paused');
-    assert.equal(await control.getAttribute('aria-label'),'Play tile animation');
-    const time = () => tile.evaluate(() => gsap.getById('mosaic').time());
-    const frozen = await time();
-    await page.waitForTimeout(180);
-    assert.equal(await time(),frozen);
-    await control.press('Enter');
-    await state('running');
-    await page.evaluate(() => scrollTo(0,document.body.scrollHeight));
-    await state('paused');
-    await page.evaluate(() => scrollTo(0,0));
-    await state('running');
-    // Headless tabs can remain visible. Exercise the real handler with a synthetic signal.
-    await page.evaluate(() => {
-      Object.defineProperty(document,'hidden',{configurable:true,value:true});
-      document.dispatchEvent(new Event('visibilitychange'));
+    const particle = page.locator('.charged i');
+    // Sample two points on the actual CSS path independently of renderer load.
+    const distance = await particle.evaluate(el => {
+      const flight = el.getAnimations().find(a => a.animationName === 'launch');
+      flight.pause();
+      flight.currentTime = 0;
+      const a = el.getBoundingClientRect();
+      flight.currentTime = 360;
+      const b = el.getBoundingClientRect();
+      return Math.hypot(a.x-b.x,a.y-b.y);
     });
-    await state('paused');
-    await page.evaluate(() => {
-      delete document.hidden;
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
-    await state('running');
+    assert.ok(distance > 50);
     await page.emulateMedia({reducedMotion:'reduce'});
-    await control.waitFor({state:'hidden'});
-    assert.ok(await page.evaluate(() => !gsap.getById('mosaic') && !ScrollTrigger.getAll().length));
+    await control.press('Enter');
+    assert.equal(await page.locator('.charged').count(),2);
+    await page.waitForTimeout(600);
     assert.equal(await page.locator('.hero').evaluate(h => h.getAnimations({subtree:true}).length),0);
-    await page.emulateMedia({reducedMotion:null});
-    await state('running');
+    await page.emulateMedia({reducedMotion:'no-preference'});
   }
-  await page.locator('#programs').scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => gsap.getProperty('#programs details','opacity') < 1);
-  console.log('Scroll entrance opacity',await page.evaluate(() => gsap.getProperty('#programs details','opacity')));
+  // A live reduced-motion change disconnects the one-shot observer.
+  await page.goto('/');
+  const showHighlights = () => page.evaluate(() =>
+    document.querySelector('.highlights').scrollIntoView({behavior:'instant'}));
+  await showHighlights();
+  await page.waitForFunction(() => gsap.isTweening('.showcase'));
+  await page.waitForFunction(() => !gsap.isTweening('.showcase'));
+  await page.evaluate(() => scrollTo({top:0,behavior:'instant'}));
+  await page.waitForTimeout(150);
+  await showHighlights();
+  await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => gsap.isTweening('.showcase')),false);
+  await page.goto('/about/');
+  const group = page.locator('#programs > div > details').nth(1);
+  await group.locator('summary').press('Enter');
+  assert.ok(await group.locator('dl').isVisible());
   await page.goto('/news.html?q=BULLETIN&category=events');
   const card = page.locator('.card').first();
   await card.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => !gsap.isTweening('.story-heading'));
+  const heading = card.locator('.story-heading');
+  const titleBox = await heading.boundingBox();
   const rect = await card.boundingBox();
   if (await page.evaluate(() => matchMedia('(hover:hover) and (pointer:fine)').matches)) {
     await card.hover({position:{x:24,y:24}});
-    await page.waitForFunction(() => gsap.getProperty('.sheet','rotationY') > .1);
-    await page.waitForFunction(() => getComputedStyle(document.querySelector('.sheet')).transform !== 'none');
+    await page.waitForFunction(() => gsap.getProperty('.ph','rotationY') > .1);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.ph')).transform !== 'none');
     assert.deepEqual(await card.boundingBox(),rect);
+    assert.deepEqual(await heading.boundingBox(),titleBox);
     await page.mouse.down();
-    await page.waitForFunction(() => gsap.getProperty('.sheet','z') < 0);
+    await page.waitForFunction(() => gsap.getProperty('.ph','z') < 0);
     await card.evaluate(link => link.addEventListener("click", event => event.preventDefault(), {once:true}));
     await page.mouse.up();
     await page.mouse.move(0,0);
@@ -127,15 +111,17 @@ module.exports = async function motion(page, geometry) {
       console.log('Browser declined both transitions. Verified CSS opt-in and article cover name.');
     }
   }
+  await page.evaluate(() => window.transitionEnd);
   await page.click('#back');
   await page.waitForURL('**/news.html?*');
   assert.equal(await page.inputValue('#q'),'BULLETIN');
+  await page.evaluate(() => window.transitionEnd);
   await page.route('**/assets/*-3.15.1.min.js',route => route.abort());
   await page.goto('/');
-  await page.waitForFunction(() => document.querySelector('.tiles span').getAnimations()[0]?.playState === 'running');
+  await control.waitFor();
   assert.ok(await page.evaluate(() => !window.gsap));
   await control.click();
-  await page.waitForFunction(() => document.querySelector('.tiles span').getAnimations()[0]?.playState === 'paused');
+  assert.equal(await page.locator('.charged').count(),1);
   console.log('Native fallback passed');
   assert.deepEqual(errors,[]);
   await page.close();

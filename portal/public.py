@@ -1,7 +1,6 @@
 from django.conf import settings
 from django.db import DatabaseError
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
-from django.shortcuts import redirect
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
@@ -17,10 +16,6 @@ def static_file(request, name):
     response = FileResponse(path.open("rb"))
     response["Cache-Control"] = "public, max-age=3600" if name.startswith("assets/") else "no-cache"
     return response
-
-
-def about(request):
-    return redirect("/midsa.html#about")
 
 
 @never_cache

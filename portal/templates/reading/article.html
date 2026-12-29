@@ -8,16 +8,15 @@
       {% if status == 503 %}{% include "reading/retry.html" %}
       {% else %}<p>Check the address or <a href="/news.html">search the news archive</a>.</p>{% endif %}
     {% else %}
-      <a href="/news.html?category={{ story.category.slug|urlencode }}">{{ story.category.name }}</a>
-      <h1>{{ story.title }}</h1>
+      <h1>{{ story.headline }}</h1>
+      <a class="topic" href="/news.html?category={{ story.category.slug|urlencode }}">{{ story.category.name }}</a>
       <p class="byline">{% if story.author %}By {{ story.author }} · {% endif %}<time datetime="{{ story.published_at|date:'Y-m-d' }}">{{ story.published_at|date:"F j, Y" }}</time></p>
       {% if story.excerpt and story.excerpt != story.title and story.excerpt != story.body %}<p class="summary">{{ story.excerpt }}</p>{% endif %}
-      {% if story.image %}
-      <figure>
-        <img class="cover" src="{{ story.image }}" alt="{{ story.alt }}">
-        {% if story.caption or story.credit %}<figcaption>{{ story.caption }}{% if story.credit %} <span>Credit: {{ story.credit }}</span>{% endif %}</figcaption>{% endif %}
+
+      <figure class="story-figure">
+        {% include "reading/cover.html" with entry=story full=True %}
+        {% if story.image and story.caption or story.image and story.credit %}<figcaption>{{ story.caption }}{% if story.credit %} <span>Credit: {{ story.credit }}</span>{% endif %}</figcaption>{% endif %}
       </figure>
-      {% endif %}
       <div class="prose">{{ content|safe }}</div>
     {% endif %}
   </article>

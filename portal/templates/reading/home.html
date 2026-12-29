@@ -1,72 +1,121 @@
 {% extends "reading/base.html" %}
 {% block content %}
   <section class="hero" aria-labelledby="identity">
-    <div class="tiles" aria-hidden="true">
-      {% for photo in photos %}<i><span>{% if photo %}<img src="{{ photo }}" alt="">{% endif %}</span></i>{% endfor %}
-      <i><span></span></i><i><span></span></i><i><span></span></i><i><span></span></i>
-    </div>
-    <button class="motion" type="button" hidden aria-label="Pause tile animation" title="Pause tile animation"></button>
     <div class="identity">
       <img src="/assets/logo.png" width="480" height="418" alt="" fetchpriority="high">
-      <h1 id="identity">MIDSA</h1>
+      <h1 id="identity" aria-label="MIDSA">MIDSA</h1>
       <p>MSU-IIT DOST Scholars’ Association</p>
     </div>
   </section>
   <nav class="quick wrap" aria-label="Scholar shortcuts">
-    <a href="/news.html"><span>News<span class="archive-label"> archive</span></span></a>
-    <a href="/resources/">Resources</a>
-    <a href="/help/">Help Desk</a>
+    <a href="/news.html">
+      <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M4 5h21v22H7a3 3 0 0 1-3-3ZM25 12h4v12q0 3-4 3M9 11h11M9 16h11M9 21h6"/></svg>
+      Read news</a>
+    <a href="/resources/">
+      <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M3 25V6h10l4 4h10v5M3 26l4-11h23l-4 11Z"/></svg>
+      Resources</a>
+    <a href="/help/">
+      <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M4 6h24v17H14l-7 5v-5H4ZM10 14h2m3 0h2m3 0h2"/></svg>
+      Get help</a>
   </nav>
   <section id="featured" class="section wrap" aria-labelledby="news-title">
+    {% if stories or status %}
     <div class="heading">
-      <h2 id="news-title">{% if stories.0.featured %}Featured{% else %}Latest{% endif %} news</h2>
+      <h2 id="news-title" class="issue-title">{% if stories.0.featured %}Featured{% else %}Latest{% endif %} news</h2>
       <a class="arrow" href="/news.html">All news</a>
     </div>
     {% if status %}{% include "reading/retry.html" %}
-    {% elif stories %}<div id="stories">{% include "reading/cards.html" %}</div>
-    {% else %}{% include "reading/empty.html" %}{% endif %}
+    {% else %}<div id="stories">{% include "reading/cards.html" %}</div>
+    {% endif %}
+    {% else %}
+    <p id="news-title">No news has been posted yet.</p>
+    {% endif %}
   </section>
-  <section id="about" tabindex="-1" class="section wrap">
-    <h2>About MIDSA</h2>
-    <div>
-      <p class="intro">The <strong>MSU-IIT DOST Scholars’ Association (MIDSA)</strong> is a student-led organization committed to promoting the welfare of scholars through a variety of programs that foster academic excellence, personal growth, and leadership development.</p>
-      <p>Our initiatives are aligned with the goals of the DOST-SEI and embody the <strong>#PatriotScholar</strong> values of professional excellence, servant leadership, and social responsibility.</p>
-      <p>At the same time, they contribute to the realization of MSU-IIT’s core values of honor and excellence, service and compassion, and resilience and innovation.</p>
-      <div id="programs" tabindex="-1">
-        <h3>Programs</h3>
-        <details><summary>Academic support</summary><p>Scholars tutor each other and run group review sessions before exams.</p></details>
-        <details><summary>Community service</summary><p>Volunteers work with local communities to organize science activities and outreach visits.</p></details>
-        <details><summary>Scholar events</summary><p>Orientations, gatherings and talks bring scholars from different year levels together.</p></details>
-      </div>
+  <section class="section community" id="community" tabindex="-1" aria-labelledby="community-title">
+    <div class="wrap snapshot">
+    <div id="about">
+      <h2 id="community-title">Our scholar community</h2>
+      <p class="total"><strong><span class="ask-sr">{{ scholar_total }}</span><span aria-hidden="true" class="count">{{ scholar_total }}</span></strong> <span>S&amp;T scholars across six colleges<br><span class="academic-year">A.Y. {{ academic_year }}</span></span></p>
+    </div>
+    <figure class="cohort-chart">
+      <figcaption>Scholars by year</figcaption>
+      <div class="dots" aria-hidden="true">{% for label, group in dots %}<span>{% for dot in group %}<i class="year-{{ forloop.parentloop.counter }}"></i>{% endfor %}</span>{% endfor %}</div>
+      <ul>{% for label, count in cohorts %}<li><button type="button" aria-pressed="false"><i class="year-{{ forloop.counter }}"></i>{{ label }} <b>{{ count }}</b></button></li>{% endfor %}</ul>
+    </figure>
     </div>
   </section>
-  <section id="join" tabindex="-1">
-    <div class="wrap split">
+  <section id="programs" class="highlights" tabindex="-1" aria-labelledby="highlights-title">
+    <div class="wrap heading">
+      <h2 id="highlights-title">Programs</h2>
+      <div class="controls" hidden>
+        <button type="button" aria-label="Previous program">←</button>
+        <button type="button" aria-label="Pause programs">Ⅱ</button>
+        <button type="button" aria-label="Next program">→</button>
+        <span class="ask-sr" aria-live="polite"></span>
+      </div>
+    </div>
+    <div class="program-grid">
+      {% for entry in highlights %}
+      <article{% if not entry.destination %} tabindex="0"{% endif %}>
+        <div class="print">
+          <img src="{{ entry.image|default:'/assets/edition-0.webp' }}" alt="{{ entry.alt }}" draggable="false" loading="lazy">
+          <div class="program-copy">
+            <h3>{% if entry.destination %}<a href="{{ entry.destination }}">{{ entry.title }}</a>{% else %}{{ entry.title }}{% endif %}</h3>
+            <p>{{ entry.description }}</p>
+            {% if entry.credit %}<small>{{ entry.credit }}</small>{% endif %}
+          </div>
+        </div>
+      </article>
+      {% empty %}
+      <p>No program highlights are published yet.</p>
+      {% endfor %}
+    </div>
+    <a class="arrow" href="/about/#programs">Explore all programs</a>
+  </section>
+  <section id="join" tabindex="-1" class="wrap section">
+    <div class="split">
       <h2>Partner with MIDSA</h2>
-      <div><p>Send us a proposal for a campus event or community project. Include your dates and how you’d like MIDSA to help.</p>
-        <a class="external" href="mailto:midsapartnerships@gmail.com">midsapartnerships@gmail.com</a>
+      <div><p>Planning a campus event or community project? Send us your proposal, dates and how you’d like MIDSA to help.</p>
+        <a class="external email" href="mailto:midsapartnerships@gmail.com">midsapartnerships@gmail.com</a>
       </div>
     </div>
   </section>
   <section id="help" tabindex="-1" class="section">
     <div class="wrap">
-      <h2>Help Desk</h2><a class="external" href="/help/">Search FAQs or ask an officer</a>
+      <div class="desk-heading">
+        <h2>Help Desk</h2>
+        <a class="arrow" href="/help/">Search FAQs or ask an officer</a>
+      </div>
       <div class="split">
-        <div>
-          <h3>Campus life and MIDSA</h3>
-          <p>Ask about events, peer tutoring or volunteering. Please leave student numbers and private records out of your email.</p>
-          <a class="external" href="mailto:midsa@g.msuiit.edu.ph">Email MIDSA</a>
+        <div class="ask">
+          <h3>Ask Pulse</h3>
+          <p>Ask a question to find a reviewed FAQ and its source.</p>
+          {% if screen_configured %}<p>OpenAI may check a matched public FAQ. Your message stays with MIDSA.</p>{% endif %}
+          {% if question_form %}
+          <div id="answer" role="log" aria-label="Ask Pulse conversation" tabindex="0"></div>
+          <p class="ask-status" role="status"></p>
+          <form class="ask-compose" method="post" action="/help/#answer">
+            {% csrf_token %}
+            <label for="id_question" class="ask-sr">Question for Pulse</label>
+            <div class="ask-line">{{ question_form.question }}<button name="action" value="ask">Send</button></div>
+            <small id="privacy">Leave out names, IDs, grades, medical and banking details, and passwords.</small>
+            <span id="id_question_helptext" class="ask-sr">Up to 300 characters.</span>
+            <a href="/#help" class="ask-reset" hidden>Clear chat</a>
+          </form>
+          <script defer src="/help/ask.js"></script>
+          {% endif %}
+          <a href="/help/contact/">Ask an officer</a>
         </div>
         <div>
           <h3>Scholarship concerns</h3>
-          <p>DOST-SEI handles questions about scholarship requirements and benefits.</p>
+          <p>Contact DOST-SEI for questions about scholarship requirements and benefits.</p>
           <a class="external" href="https://helpdesk.sei.dost.gov.ph/">DOST-SEI Helpdesk</a>
         </div>
       </div>
     </div>
   </section>
   <section id="resources" tabindex="-1" class="wrap split section">
-    <div><h2>Resources</h2><a class="external" href="/resources/">Browse documents</a></div>
+    <div><h2>Resources</h2><a class="arrow" href="/resources/">Browse documents</a></div>
     <div>
       <a class="resource" href="https://msuiit.edu.ph/offices/admissions/index.php">MSU-IIT Admissions, Scholarships and Grants</a>
       <a class="resource" href="https://helpdesk.sei.dost.gov.ph/faqs?category=resources">DOST-SEI scholarship FAQs</a>

@@ -45,9 +45,10 @@ class PublicPages(TestCase):
     def test_home_summary_query_stays_small(self):
         for i in range(5):
             self.story(f"fixture-{i}", body="x" * 100000)
-        with self.assertNumQueries(1) as queries:
+        with self.assertNumQueries(2) as queries:  # News and published highlights
             page = self.client.get("/")
-            self.assertEqual(len(Page(page).stories()), 3)
+            self.assertEqual(len(Page(page).stories()), 4)
+        self.assertIn("portal_highlightrevision", queries.captured_queries[1]["sql"])
         for column in ("body", "credit", "caption", "original_name", "checksum"):
             self.assertNotIn(f'"{column}"', queries.captured_queries[0]["sql"])
 
@@ -73,7 +74,7 @@ class PublicPages(TestCase):
         self.story("current", 2)
         self.story("latest", 3, category=self.other)
         for path in ("/", "/midsa.html"):
-            self.assertEqual(Page(self.client.get(path)).stories(), ["pinned", "latest", "current"])
+            self.assertEqual(Page(self.client.get(path)).stories(), ["pinned", "latest", "current", "report"])
         archive = Page(self.client.get("/news.html"))
         self.assertEqual(archive.stories(), ["latest", "current", "report", "pinned"])
         detail = Page(self.client.get("/article.html?slug=current"))
@@ -150,7 +151,7 @@ class PublicPages(TestCase):
                     self.assertNotContains(response, "missing_article_table", status_code=503)
                     self.assertNotContains(response, "Story not found", status_code=503)
 
-    def test_mosaic_clears_specific_bytes_and_rechecks_visibility(self):
+    def test_static_hero_and_editorial_cover_visibility(self):
         cover = MediaAsset.objects.create(file="covers/synthetic.png", checksum="a"*64,
                                           size=100, content_type="image/png")
         item = self.story("fixture", featured=True, cover=cover, alt="Synthetic image",
@@ -159,20 +160,17 @@ class PublicPages(TestCase):
             return self.client.get("/").content.count(b'src="/uploads/synthetic.png"')
 
         self.assertEqual(occurrences(), 1)  # Featured card only.
-        with self.settings(MIDSA_MOSAIC_COVERS={item.slug: cover.checksum}):
-            self.assertEqual(occurrences(), 2)
-            detail = self.client.get("/article.html?slug=fixture")
-            self.assertContains(detail, 'alt="Synthetic image"')
-            self.assertContains(detail, "Example caption")
-            self.assertContains(detail, "Credit: Fixture")
-            cover.checksum = "b"*64
-            cover.save()
-            self.assertEqual(occurrences(), 1)
-            cover.checksum = "a"*64
-            cover.save()
-            item.status = "draft"
-            item.save()
-            self.assertEqual(occurrences(), 0)
+        home = self.client.get("/")
+        self.assertNotContains(home, 'class="tiles"')
+        self.assertNotContains(home, 'class="motion"')
+        self.assertNotIn("photos", home.context)
+        detail = self.client.get("/article.html?slug=fixture")
+        self.assertContains(detail, 'alt="Synthetic image"')
+        self.assertContains(detail, "Example caption")
+        self.assertContains(detail, "Credit: Fixture")
+        item.status = "draft"
+        item.save()
+        self.assertEqual(occurrences(), 0)
 
     def test_read_only_and_search_round_trip(self):
         self.story("alpha", body="## Heading\r\n\r\n**First**\nSecond")

@@ -14,7 +14,7 @@ urlpatterns = [
     *[path(name, public.static_file, {"name": name}) for name in ASSETS],
     re_path(r"^(?P<name>assets/[\w-]+\.(?:png|jpg|jpeg|gif|webp|woff2|txt))$", public.static_file),
     re_path(r"^uploads/(?P<name>[\w-]+\.(?:png|jpg|jpeg|gif|webp))$", public.cover),
-    path("about/", public.about),
+    path("about/", reading.page, {"section": reading.about}, name="about"),
     path("", include("resources.urls")),
     path("", include("support.urls")),
     path("officers/news/highlights/", include(highlights.patterns)),

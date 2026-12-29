@@ -57,7 +57,7 @@ async function run(browser, base, capture, pdf) {
       if (url==='/') {
         assert.equal(await page.locator('#identity').textContent(),'MIDSA');
         assert.equal(await page.locator('.identity img').evaluate(img=>img.naturalWidth),480);
-        assert.equal(await page.locator('.tiles i').count(),8);
+        assert.equal(await page.locator('.orbit').count(),3);
         assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
         assert.ok(await page.getByText(/No news has been posted/).isVisible());
         for (const path of ['/resources/','/help/','/officers/']) {
@@ -85,7 +85,7 @@ async function run(browser, base, capture, pdf) {
     const fits = await page.locator('.mast').evaluate(header=>{
       const bounds = header.getBoundingClientRect();
       const links = [...header.querySelectorAll('a,button')].map(a=>a.getBoundingClientRect()).filter(r=>r.width);
-      return links.every((r,i)=>r.top>=bounds.top-1 && r.bottom<=bounds.bottom+1 &&
+      return links.every((r,i)=>r.top>=bounds.top-1 && r.bottom<=Math.max(bounds.bottom,header.querySelector("nav").getBoundingClientRect().bottom)+1 &&
         links.slice(i+1).every(s=>r.right<=s.left || s.right<=r.left || r.bottom<=s.top || s.bottom<=r.top));
     });
     assert.ok(fits,'Header controls at '+width);
@@ -160,9 +160,7 @@ async function run(browser, base, capture, pdf) {
     assert.equal((await page.goto(path)).status(),200,path);
     if (path === '/resources/') {
       assert.equal(await page.locator('footer small').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
-      await page.focus('[name=q]');
-      assert.equal(await page.locator('[name=q]:focus').count(),1);
-      assert.notEqual(await page.locator('[name=q]').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+      await page.locator('.library-status').waitFor();
     }
     for (const width of [320,390,1440]) {
       await page.setViewportSize({width,height:844});
@@ -195,10 +193,8 @@ async function run(browser, base, capture, pdf) {
   await require('./motion.cjs')(await localPage({reducedMotion:'no-preference'}), geometry);
   const phone = await localPage({viewport:{width:320,height:640},hasTouch:true,reducedMotion:'no-preference'});
   await phone.goto('/');
-  await phone.tap('.motion');
-  assert.equal(await phone.evaluate(() => gsap.getById('mosaic').paused()),true);
-  await phone.tap('.motion');
-  await phone.waitForFunction(() => !gsap.getById('mosaic').paused());
+  await phone.tap('.launch');
+  assert.equal(await phone.locator('.charged').count(),1);
   await phone.close();
   assert.equal((await reader.request.get(savedCover)).status(),200);
   assert.equal((await feed()).length,1);
@@ -211,6 +207,7 @@ async function run(browser, base, capture, pdf) {
   await page.goto('/news.html?category=retired');
   assert.equal(await page.locator('.demo').count(),0);
   await page.getByText(/That category is unavailable/).waitFor();
+  await page.locator('form[role=search] details:not([open]) summary').click();
   await page.selectOption('select[name=category]','events');
   await page.fill('#q','BULLETIN');
   await page.getByRole('button',{name:'Search',exact:true}).click();
@@ -266,10 +263,10 @@ async function run(browser, base, capture, pdf) {
     fixtures.push(page.url());
     await page.goto('/');
     await page.locator('.card').first().waitFor();
-    assert.equal(await page.locator('.card').count(),Math.min(3,i));
+    assert.equal(await page.locator('.card').count(),Math.min(4,i));
     await geometry(page);
   }
-  assert.deepEqual(await page.locator('.card h3').allTextContents(),['Item 1','Item 4','Item 3']);
+  assert.deepEqual(await page.locator('.card h3').allTextContents(),['Item 1','Item 4','Item 3','Item 2']);
   for (const width of [320,1440]) {
     await page.setViewportSize({width,height:900});
     for (const route of ['/', '/news.html']) {
@@ -301,6 +298,10 @@ async function run(browser, base, capture, pdf) {
   assert.deepEqual(await (await reviewer.request.get(reviewPath)).body(),pdf);
   await reviewer.getByText('Approve for public access').click();
   await reviewer.getByText('Archive current version').waitFor();
+  await page.goto('/resources/');
+  await page.focus('[name=q]');
+  assert.equal(await page.locator('[name=q]:focus').count(),1);
+  assert.notEqual(await page.locator('[name=q]').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
   await page.goto('/resources/fixture/');
   await geometry(page);
   await snap('approved-pdf');
@@ -320,7 +321,7 @@ async function run(browser, base, capture, pdf) {
   const simple = await localPage({javaScriptEnabled:false,viewport:{width:320,height:640}});
   await simple.goto('/');
   assert.ok(await simple.isVisible('#navigation a'));
-  assert.equal(await simple.isVisible('.motion'),false);
+  assert.equal(await simple.isVisible('.launch'),false);
   await geometry(simple, false);
   await checkHelp(simple,capture,reviewer);
   assert.deepEqual(errors,[]);
@@ -400,7 +401,12 @@ async function checkBrowser(type) {
       ['-B','manage.py','shell','-c',
        "import os; from django.contrib.auth.models import User, Group; " +
        "u=User.objects.create_user('synthetic-reviewer',password=os.environ['FIXTURE_PASSWORD']); " +
-       "u.groups.add(Group.objects.get_or_create(name='news.publish')[0],Group.objects.get_or_create(name='documents.manage')[0],Group.objects.get_or_create(name='helpdesk.manage')[0]); from resources.tests import fixture_pdf; open('sample.pdf','wb').write(fixture_pdf())"],
+       "u.groups.add(Group.objects.get_or_create(name='news.publish')[0],Group.objects.get_or_create(name='documents.manage')[0],Group.objects.get_or_create(name='helpdesk.manage')[0]); from django.utils import timezone; " +
+       "from support.knowledge_models import Source; today=timezone.localdate(); " +
+       "Source.objects.create(question='Where are tutorial schedules?',passage='Check the tutorial desk.'," +
+       "title='Tutorials',authority='Fixture',version='One',section='Hours',url='https://example.invalid/tutorials'," +
+       "reviewed_on=today,effective_on=today,expires_on='2099-12-31',approved_at=timezone.now(),public=True," +
+       "status='approved',reviewer=u,steward=User.objects.get(is_superuser=True)); from resources.tests import fixture_pdf; open('sample.pdf','wb').write(fixture_pdf())"],
       {cwd:tmp,env:{...env,FIXTURE_PASSWORD:password}});
     const launch = 'import server,sys,threading; http=server.make_server("127.0.0.1",0); threading.Thread(target=http.serve_forever,daemon=True).start(); print(http.server_port,flush=True); sys.stdin.read(); http.shutdown(); http.server_close()';
     server = spawn(process.env.PYTHON || 'python',['-B','-c',launch],
@@ -410,7 +416,7 @@ async function checkBrowser(type) {
       server.once('exit',code => reject(new Error('Test server exited before startup with code '+code)));
       server.stdout.once('data',data => resolve(Number(data.toString())));
     });
-    const browser = await type.launch(type===chromium ? {channel:'chrome'} : {});
+    const browser = await type.launch(type===chromium ? {channel:'chrome',args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']} : {});
     try {await run(browser,'http://127.0.0.1:'+port,snapshot && type===chromium && '.qa/polish-screenshots',fs.readFileSync(path.join(tmp,'sample.pdf')));}
     finally {await browser.close();}
   } finally {
