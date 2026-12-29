@@ -1,5 +1,5 @@
-@view-transition{navigation:auto}
-@media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}
+/* Native navigation keeps the document opaque. Only the active underline moves. */
+html{color-scheme:only light;background:white}
 @font-face{font-family:Manrope;src:url(assets/manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
 @font-face{font-family:Montserrat;src:url(assets/montserrat.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{
@@ -293,25 +293,6 @@ figcaption{font-size:.9rem;margin-top:.5rem}
   .menu[aria-expanded=true] span{transform:rotate(180deg)}
   .directory details[open] > p,.menu[aria-expanded=true] + nav{animation:unfold .22s ease-out}
   @keyframes unfold{from{opacity:.72;transform:translateY(-4px)}}
-  .mast{view-transition-name:mast}
-  /* Incoming articles can paint before deferred scripts. Yield to a selected related card on exit. */
-  .shared-cover,body:not(:has(.shared-cover)) #article .cover{view-transition-name:story-cover}
-  ::view-transition-group(story-cover){animation-duration:.35s;animation-timing-function:cubic-bezier(.2,.7,.2,1)}
-  ::view-transition-old(story-cover),::view-transition-new(story-cover){height:100%;object-fit:contain}
-  /* Keep both snapshots opaque. The sticky mast covers the leading edge. */
-  ::view-transition-old(root){animation:none;mix-blend-mode:normal}
-  ::view-transition-new(root){animation:page-in .22s ease-out both;mix-blend-mode:normal}
-  @keyframes page-in{from{transform:translateY(6px)}to{transform:none}}
-  ::view-transition-group(mast){z-index:3;animation-duration:0s}
-  ::view-transition-old(mast){display:none}
-  ::view-transition-new(mast){animation:none}
-  .route-line{view-transition-name:var(--indicator)}
-  ::view-transition-group(main-indicator),::view-transition-group(help-indicator){
-    animation-duration:.42s;animation-timing-function:cubic-bezier(.22,.8,.26,1);z-index:4
-  }
-  ::view-transition-old(main-indicator),::view-transition-old(help-indicator){display:none}
-  ::view-transition-new(main-indicator),::view-transition-new(help-indicator){animation:none;height:100%;width:100%}
-
   .card :is(h2,h3){transition:color .18s}
   .card .ph{transition:transform .18s ease-in-out,box-shadow .18s ease-in-out}
   @media(hover:hover) and (pointer:fine){
@@ -591,6 +572,10 @@ html:has(.mast){--mast-height:6rem;scroll-padding-top:calc(var(--mast-height) + 
 .running article{position:absolute;left:50%;margin-left:calc(var(--size)/-2)}
 .print{position:relative;display:block;overflow:hidden;aspect-ratio:1;background:var(--blue);color:white}
 .print img{width:100%;height:100%;object-fit:cover}
+.program-name{height:100%;font-size:calc(var(--size)*.095);font-weight:800}
+.program-name a{
+  display:grid;height:100%;place-items:center;padding:6%;text-align:center;text-wrap:balance;text-decoration:none
+}
 .running .print img{filter:blur(var(--softness,0px));opacity:var(--photo-opacity,1)}
 .running article:is(:hover,:focus-within) img{filter:none;opacity:1}
 .program-copy{

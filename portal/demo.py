@@ -12,6 +12,20 @@ from django.views.decorators.http import require_safe
 from .reading import headline
 
 
+PROGRAMS = (
+    dict(title="DungawIsko MIDSA Tutorials", destination="/about/#dungawisko",
+         description="Scholars lead review sessions on challenging subjects before major exams."),
+    dict(title="BISIG", destination="/about/#bisig",
+         description="Webinars cover stress management, finance, leadership and health."),
+    dict(title="MIDSAkuna", destination="/about/#midsakuna",
+         description="Scholars learn disaster preparedness and practical response skills."),
+    dict(title="MIDSAccelerate", destination="/about/#midsaccelerate",
+         description="Mentoring and review for aspiring DOST-SEI scholars."),
+    dict(title="MIDSerbisyo", destination="/about/#midserbisyo",
+         description="Printing, water refills and supplies for scholars."),
+)
+
+
 def catalog():
     reports = json.loads(Path(__file__).with_name("bulletin.json").read_text(encoding="utf-8-sig"))
     stories = []

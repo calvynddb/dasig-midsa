@@ -168,7 +168,9 @@ async function check(engine, width, reducedMotion) {
         for (const card of await cards.all()) {
           const slug = new URL(await card.getAttribute('href'),origin).searchParams.get('slug');
           const report = reports.find(item => item.slug === slug);
-          assert.equal(await card.locator('p').textContent(),report.paragraphs[0]);
+          const words = report.paragraphs[0].split(/\s+/);
+          const expected = words.slice(0,35).join(' ').replace(/[.,;:!?…—–-]+$/u,'')+'....';
+          assert.equal(await card.locator('p').textContent(),expected);
           await checkSpread(card,report);
         }
       }

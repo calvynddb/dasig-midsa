@@ -8,17 +8,6 @@ module.exports = async function motion(page, geometry) {
   page.on('console', msg => {
     if (/content security policy/i.test(msg.text())) errors.push(msg.text());
   });
-  await page.context().addInitScript(() => {
-    window.addEventListener('pagereveal', event => {
-      window.revealStatus = [!!event.viewTransition,document.readyState,!!window.gsap];
-      window.transitionEnd = event.viewTransition?.finished.catch(() => {});
-      event.viewTransition?.ready.then(() => {
-        const cover = document.querySelector('#article .cover');
-        if (cover) window.shared = getComputedStyle(cover).viewTransitionName;
-        window.transitions = document.getAnimations().map(a => a.animationName);
-      }, error => window.revealStatus.push(error.message));
-    });
-  });
   const control = page.locator('.launch');
   for (const [width,height] of [[320,640],[390,844],[1440,900]]) {
     await page.setViewportSize({width,height});
@@ -88,34 +77,11 @@ module.exports = async function motion(page, geometry) {
   await card.press('Enter');
   await page.waitForURL('**/article.html?slug=synthetic-bulletin**');
   await page.locator('.cover').waitFor();
-  if (await page.evaluate(() => 'onpagereveal' in window && 'navigation' in window && CSS.supports('view-transition-name:test'))) {
-    await page.waitForFunction(() => window.revealStatus);
-    // Browsers may skip a transition entirely. Exercise the ordinary click path too.
-    if (!await page.evaluate(() => window.revealStatus[0])) {
-      console.log('Browser skipped keyboard transition, checking click');
-      await page.goto('/news.html?q=BULLETIN&category=events');
-      await card.click();
-      await page.waitForURL('**/article.html?slug=synthetic-bulletin**');
-      await page.locator('.cover').waitFor();
-      await page.waitForFunction(() => window.revealStatus);
-    }
-    const offered = await page.evaluate(() => window.revealStatus[0]);
-    assert.equal(await page.locator('.cover').evaluate(img => getComputedStyle(img).viewTransitionName),'story-cover');
-    if (offered) {
-      await page.waitForFunction(() => window.shared === 'story-cover' && window.transitions.includes('page-in'));
-      console.log('Article transition',await page.evaluate(() => [window.shared,window.transitions]));
-    } else {
-      // Native cross-document transitions are discretionary, even with both pages opted in.
-      assert.ok(await page.evaluate(() => [...document.styleSheets].some(sheet =>
-        [...sheet.cssRules].some(rule => /@view-transition\s*\{\s*navigation:\s*auto/.test(rule.cssText)))));
-      console.log('Browser declined both transitions. Verified CSS opt-in and article cover name.');
-    }
-  }
-  await page.evaluate(() => window.transitionEnd);
+  assert.equal(await page.locator('.cover').evaluate(img => getComputedStyle(img).viewTransitionName || 'none'),'none');
   await page.click('#back');
   await page.waitForURL('**/news.html?*');
   assert.equal(await page.inputValue('#q'),'BULLETIN');
-  await page.evaluate(() => window.transitionEnd);
+
   await page.route('**/assets/*-3.15.1.min.js',route => route.abort());
   await page.goto('/');
   await control.waitFor();

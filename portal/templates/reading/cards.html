@@ -6,7 +6,7 @@
       <div class="meta">{{ item.category.name }} {% if demo %}Event {% endif %}<time datetime="{{ item.published_at|date:'Y-m-d' }}">{{ item.published_at|date:"M j, Y" }}</time></div>
     </div>
     {% include "reading/cover.html" with entry=item %}
-    {% if item.excerpt %}<p>{{ item.excerpt }}</p>{% endif %}
+    {% if item.preview %}<p>{{ item.preview }}</p>{% endif %}
   </div>
 </a>
 {% endfor %}

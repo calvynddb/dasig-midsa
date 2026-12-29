@@ -51,28 +51,6 @@ for (const image of document.querySelectorAll('img.ph, img.cover')) {
 }
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-// Match the stable slug in both directions, including filtered archive returns.
-function shareCover(transition, otherURL) {
-  if (!transition) return;
-  // A destination can decline the transition while ordinary navigation succeeds.
-  transition.updateCallbackDone.catch(() => {});
-  transition.ready.catch(() => {});
-  transition.finished.catch(() => {});
-  if (reduced.matches || !otherURL) return;
-  const other = new URL(otherURL);
-  if (other.origin !== location.origin) return;
-  const slug = other.searchParams.get('slug');
-  const card = other.pathname === '/article.html' && slug &&
-    [...document.querySelectorAll('a.card')].find(link => new URL(link.href).searchParams.get('slug') === slug);
-  const image = card && card.querySelector('.ph');
-  if (!image || !image.getClientRects().length) return;
-  image.classList.add('shared-cover');
-  const clear = () => image.classList.remove('shared-cover');
-  transition.finished.then(clear, clear);
-}
-window.addEventListener('pageswap', event => shareCover(event.viewTransition, event.activation?.entry?.url));
-window.addEventListener('pagereveal', event => shareCover(event.viewTransition, window.navigation?.activation?.from?.url));
-
 // Let native fragments handle focus, history and positioning whenever possible.
 function revealProgram() {
   const term = document.getElementById(location.hash.slice(1));
@@ -275,32 +253,35 @@ if (mast) {
 }
 
 // Real links keep native navigation, including history and modifier keys.
-function trackCurrent(container, name) {
+function trackCurrent(container) {
   if (!container) return;
   const line = document.createElement('i');
   line.className = 'route-line';
   line.setAttribute('aria-hidden', 'true');
-  function place() {
+  function place(previous) {
     const active = container.querySelector('a[aria-current]');
     if (!active) return line.remove();
     if (active === line.parentElement) return;
-    const before = line.isConnected && line.getBoundingClientRect();
+    const before = (line.isConnected ? line : previous)?.getBoundingClientRect();
     active.append(line);
-    if (!before || reduced.matches || !line.animate) return;
+    if (!before?.width || reduced.matches || !line.animate) return;
     const after = line.getBoundingClientRect();
     if (after.width) line.animate([
       {transform:'translateX(' + (before.left - after.left) + 'px) scaleX(' + before.width / after.width + ')'},
       {transform:'none'}
     ], {duration:360,easing:'cubic-bezier(.2,.7,.25,1)'});
   }
-  line.style.setProperty('--indicator', name);
-  place();
-  new MutationObserver(place).observe(container, {subtree:true,attributes:true,attributeFilter:['aria-current']});
+  // Measure the previous tab in this document. No snapshot, storage or click interception.
+  const from = window.navigation?.activation?.from?.url || document.referrer;
+  const previous = from && new URL(from);
+  const path = previous?.pathname === '/article.html' ? '/news.html' : previous?.pathname;
+  const link = previous?.origin === location.origin &&
+    [...container.querySelectorAll('a:not([aria-current])')].find(a => a.pathname === path);
+  place(link || null);
+  new MutationObserver(() => place()).observe(container, {subtree:true,attributes:true,attributeFilter:['aria-current']});
 }
-trackCurrent(nav, 'main-indicator');
-trackCurrent(document.querySelector('.desk-links'), 'help-indicator');
-
-
+trackCurrent(nav);
+trackCurrent(document.querySelector('.desk-links'));
 const chart = document.querySelector('.cohort-chart');
 if (chart) {
   const groups = [...chart.querySelectorAll('.dots span')];

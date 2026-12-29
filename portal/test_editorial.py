@@ -225,13 +225,15 @@ class EditorialTests(TestCase):
         self.assertContains(self.client.get(self.url), second)
         self.client.force_login(self.publisher)
         self.decide("approve", 1)
-        self.assertEqual(self.reader.get(second).status_code, 200)
+        with closing(self.reader.get(second)) as response:
+            self.assertEqual(response.status_code, 200)
         detail = "/article.html?slug=" + self.story.slug
         self.assertContains(self.reader.get(detail), "second-panel")
         self.client.force_login(self.writer)
         correction = dict(self.data, version=2, remove_second=True, alt="First", credit="Editor")
         self.assertEqual(self.client.post(self.url, correction).status_code, 302)
-        self.assertEqual(self.reader.get(second).status_code, 200)
+        with closing(self.reader.get(second)) as response:
+            self.assertEqual(response.status_code, 200)
         self.client.force_login(self.publisher)
         self.decide("approve", 3)
         self.assertEqual(self.reader.get(second).status_code, 404)

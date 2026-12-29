@@ -38,6 +38,14 @@ def headline(title):
     ))
 
 
+def preview_lead(text):
+    words = list(re.finditer(r"\S+", text))
+    if not words:
+        return ""
+    prefix = text[:words[min(len(words), 35) - 1].end()]
+    return prefix.rstrip(".,;:!?…—–- \t\r\n") + "...."
+
+
 def summaries(stories):
     # Keep even very long bodies out of list queries.
     rows = list(stories.only("slug", "title", "published_at", "featured", "excerpt", "alt",
@@ -50,7 +58,8 @@ def summaries(stories):
 
 def home(live, params):
     if settings.DEMO:
-        return dict(title="MIDSA Bulletin", path="/", stories=live[:4],
+        from .demo import PROGRAMS
+        return dict(title="MIDSA Bulletin", path="/", stories=live[:4], highlights=PROGRAMS,
                     description="MIDSA Bulletin reports by event date.")
     entries = HighlightRevision.published().annotate(article_slug=HighlightRevision.live_slug()).select_related(
         "cover").only("title", "description", "target", "article_id", "cover__file", "alt", "credit")
@@ -159,6 +168,8 @@ def page(request, section):
         context = section(live, request.GET)
     except DatabaseError:
         context = dict(title="News temporarily unavailable", status=503)
+    for item in context.get("stories", ()):
+        item.preview = preview_lead(item.excerpt)
     if section in (home, about):
         context.update(dots=[(label, range(count)) for label, count in COHORTS], academic_year=ACADEMIC_YEAR, cohorts=COHORTS, scholar_total=SCHOLAR_TOTAL)
     if "path" in context:

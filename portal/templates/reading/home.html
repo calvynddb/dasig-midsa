@@ -58,12 +58,16 @@
       {% for entry in highlights %}
       <article{% if not entry.destination %} tabindex="0"{% endif %}>
         <div class="print">
+          {% if demo %}
+          <h3 class="program-name"><a href="{{ entry.destination }}" aria-description="{{ entry.description }}">{{ entry.title }}</a></h3>
+          {% else %}
           <img src="{{ entry.image|default:'/assets/edition-0.webp' }}" alt="{{ entry.alt }}" draggable="false" loading="lazy">
           <div class="program-copy">
             <h3>{% if entry.destination %}<a href="{{ entry.destination }}">{{ entry.title }}</a>{% else %}{{ entry.title }}{% endif %}</h3>
             <p>{{ entry.description }}</p>
             {% if entry.credit %}<small>{{ entry.credit }}</small>{% endif %}
           </div>
+          {% endif %}
         </div>
       </article>
       {% empty %}

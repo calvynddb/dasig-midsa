@@ -59,6 +59,21 @@ class PublicPages(TestCase):
         fields.setdefault("status", "published")
         return Article.objects.create(slug=slug, **fields)
 
+    def test_preview_only_word_limit(self):
+        prefix = "word " * 34 + "last"
+        excerpt = prefix + ", more text."
+        self.story("long", excerpt=excerpt, body="Complete article.")
+        self.story("short", excerpt="Short lead.")
+        self.story("other")
+        for path in ("/", "/news.html", "/article.html?slug=other"):
+            response = self.client.get(path)
+            self.assertContains(response, "<p>" + prefix + "....</p>")
+            self.assertContains(response, "<p>Short lead....</p>")
+            self.assertNotContains(response, excerpt)
+        detail = self.client.get("/article.html?slug=long")
+        self.assertContains(detail, excerpt)
+        self.assertContains(detail, "<p>Complete article.</p>")
+
     def test_empty_pages_keep_navigation(self):
         for path in ("/", "/midsa.html", "/news.html"):
             with self.subTest(path=path):
