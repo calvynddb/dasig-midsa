@@ -24,7 +24,7 @@ async function main() {
       const page = await browser.newPage({baseURL, viewport:{width,height},isMobile:mobile,hasTouch:mobile});
       page.setDefaultTimeout(9000);
       page.on('pageerror', e => errors.push(e.message));
-      await page.route('**/*', route => {
+      await page.context().route('**/*', route => {
         const req = route.request();
         if (req.method() === 'GET' && new URL(req.url()).origin === baseURL) return route.continue();
         errors.push(req.method()+' blocked');
@@ -151,6 +151,16 @@ async function exercise(page,width,mobile) {
     assert.ok(await centered(),'wrapped Tab focus');
   } else {
     await page.locator('.menu').tap();
+    const news = page.locator('#navigation a[href="/news.html"]');
+    await news.focus();
+    const [tab] = await Promise.all([
+      page.context().waitForEvent('page',{timeout:9000}),
+      page.keyboard.press('ControlOrMeta+Enter')
+    ]);
+    await tab.waitForURL('**/news.html',{waitUntil:'networkidle',timeout:9000});
+    await tab.close();
+    assert.equal(await page.locator('.menu').getAttribute('aria-expanded'),'true','new tab keeps menu open');
+    assert.ok(await news.evaluate(el=>el===document.activeElement),'original tab retains focus');
     await page.keyboard.press('Escape');
     assert.ok(await page.locator('.menu').evaluate(el=>el===document.activeElement));
     await page.locator('.menu').tap();
@@ -164,6 +174,11 @@ async function exercise(page,width,mobile) {
   await page.locator('#navigation a[href="/news.html"]').click();
   const animations = () => page.locator('#navigation .route-line').evaluate(el=>el.getAnimations().length);
   assert.equal(await animations(),mobile?0:1);
+  if (!mobile) {
+    await page.goto('/midsa.html');
+    await page.locator('#navigation a[href="/news.html"]').click();
+    assert.equal(await animations(),1,'alternate Home URL slides to News');
+  }
   await page.emulateMedia({reducedMotion:'reduce'});
   await frames(page);
   assert.equal(await animations(),0);

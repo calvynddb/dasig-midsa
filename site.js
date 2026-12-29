@@ -10,6 +10,8 @@ toggleMenu(false);
 small.addEventListener('change', () => toggleMenu(false));
 menu.addEventListener('click', () => toggleMenu(nav.hidden));
 nav.addEventListener('click', event => {
+  // Keep the current menu and keyboard focus when opening another tab or window.
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   if (event.target.closest('a')) toggleMenu(false);
 });
 document.addEventListener('click', event => {
@@ -286,7 +288,9 @@ function trackCurrent(container) {
   // Measure the previous tab in this document. No snapshot, storage or click interception.
   const from = window.navigation?.activation?.from?.url || document.referrer;
   const previous = from && new URL(from);
-  const path = previous?.pathname === '/article.html' ? '/news.html' : previous?.pathname;
+  let path = previous?.pathname;
+  if (path === '/midsa.html') path = '/';
+  if (path === '/article.html') path = '/news.html';
   const link = previous?.origin === location.origin &&
     [...container.querySelectorAll('a:not([aria-current])')].find(a => a.pathname === path);
   place(link || null);
