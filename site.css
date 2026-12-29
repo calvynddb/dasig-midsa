@@ -471,8 +471,11 @@ footer:has(.foot-grid){padding-top:clamp(2rem,5vw,4.5rem)}
 .ask-sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .home #answer{position:relative;max-height:14rem;overflow:auto}
 .home #answer:empty{display:none}
-.home .ask-turn{padding-block:.7rem}
-.home .ask-user{font-weight:800}
+.home .ask-turn{padding-block:.7rem;overflow-wrap:anywhere}
+.home #help .ask-user{width:fit-content;max-width:88%;margin:0 0 .6rem auto;padding:.65rem .9rem;background:white;color:var(--blue);border-radius:1rem 1rem .2rem 1rem}
+.home .ask-reply{width:fit-content;padding:.8rem 1rem;background:#003999;border-radius:.2rem 1rem 1rem}
+.home .ask-reply p{margin:.35rem 0 0}
+.home .ask-reset:not([hidden]){display:flex;align-items:center;min-height:44px;width:fit-content}
 .home #privacy{display:block;line-height:1.45}
 
 .community,.highlights{background:var(--blue);color:white}

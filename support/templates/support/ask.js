@@ -5,6 +5,22 @@
   const status = chat.querySelector(".ask-status");
   const prompts = chat.querySelector(".ask-prompts");
   const send = chat.querySelector("button[value=ask]");
+  const reset = chat.querySelector(".ask-reset");
+  let active;
+
+  reset.addEventListener("click", event => {
+    event.preventDefault();
+    active?.abort();
+    active = null;
+    log.replaceChildren();
+    status.textContent = "";
+    input.value = "";
+    send.disabled = false;
+    chat.removeAttribute("data-loading");
+    if (prompts) prompts.hidden = false;
+    reset.hidden = true;
+    input.focus();
+  });
 
 
   chat.addEventListener("submit", async event => {
@@ -27,13 +43,16 @@
     if (prompts) prompts.hidden = true;
     chat.setAttribute("data-loading", "");
     status.textContent = "Checking reviewed answers…";
+    reset.hidden = false;
     const controller = new AbortController();
+    active = controller;
     const timer = setTimeout(() => controller.abort(), 20000);
     try {
       const response = await fetch(form.getAttribute("action"), {
         method: "POST", body: data, mode: "same-origin", cache: "no-store",
         headers: {"X-Ask-MIDSA": "turn"}, signal: controller.signal
       });
+      if (active !== controller) return;
       if (!response.ok) {
         status.textContent = ({
           400: "Enter a question of up to 300 characters.",
@@ -44,6 +63,7 @@
         return;
       }
       const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      if (active !== controller) return;
       const turn = page.querySelector(".ask-turn");
       if (!turn) {
         status.textContent = "No reviewed answer available. Refresh or ask an officer.";
@@ -51,7 +71,7 @@
       }
       status.textContent = "";
       log.append(turn);
-      chat.querySelector(".ask-reset").hidden = false;
+
       if (button === send && input.value === draft) input.value = "";
       log.scrollTop = turn.offsetTop;
       if (document.activeElement === document.body || document.activeElement === input) {
@@ -59,9 +79,11 @@
         log.scrollIntoView({block: "nearest"});
       }
     } catch {
-      status.textContent = "No response received. Try again or ask an officer.";
+      if (active === controller) status.textContent = "No response received. Try again or ask an officer.";
     } finally {
       clearTimeout(timer);
+      if (active !== controller) return;
+      active = null;
       send.disabled = false;
       chat.removeAttribute("data-loading");
       if (prompts && !log.children.length) prompts.hidden = false;

@@ -29,6 +29,11 @@ class ScholarJourneys(TestCase):
     def test_empty_help_handoff(self):
         desk = self.client.get("/help/")
         for route in ("contact", "status"):
-            self.assertContains(desk, f'href="/help/{route}/"', count=1)
+            self.assertContains(desk, f'href="/help/{route}/"')
         self.assertNotContains(desk, "disabled")
-        self.assertNotContains(desk, "ask-compose")
+        self.assertContains(desk, 'aria-label="Help Desk"')
+        for page in (desk, self.client.get("/")):
+            self.assertContains(page, 'class="ask-compose"')
+            self.assertContains(page, 'name="question"')
+            self.assertContains(page, 'role="log"')
+            self.assertContains(page, 'src="/help/ask.js"')

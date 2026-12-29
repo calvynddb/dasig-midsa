@@ -54,11 +54,35 @@ class AnswerEvaluation(TestCase):
                 Source.objects.update(**(self.data | changes))
                 desk = self.client.get("/help/")
                 self.assertContains(desk, "No reviewed answers are available yet.")
-                self.assertNotContains(desk, 'name="question"')
+                self.assertContains(desk, 'name="question"')
                 self.assertContains(desk, 'href="/help/status/"')
                 result = self.ask()
                 self.assertNotContains(result, self.data["url"])
                 self.assertContains(result, "/help/contact/")
+
+    def test_empty_chat(self):
+        Source.objects.all().delete()
+        data = {"action": "ask", "question": "<script>scholarship</script>"}
+        self.assertEqual(Client(enforce_csrf_checks=True).post("/help/", data).status_code, 403)
+        with patch("support.public.screen") as screen:
+            page = self.client.post("/help/", data)
+            self.assertContains(page, 'class="ask-compose"')
+            self.assertContains(page, 'class="ask-turn"')
+            self.assertContains(page, "&lt;script&gt;scholarship&lt;/script&gt;")
+            for topic, url in (("scholarship", "https://helpdesk.sei.dost.gov.ph/"),
+                               ("programs", "/about/#programs"), ("forms", "/resources/"),
+                               ("request", "/help/status/"), ("unknown", "/help/contact/")):
+                data["question"] = f"<b>{topic}</b>"
+                turn = self.client.post("/help/", data, HTTP_X_ASK_MIDSA="turn")
+                self.assertContains(turn, 'class="ask-turn"', count=1)
+                self.assertContains(turn, f"&lt;b&gt;{topic}&lt;/b&gt;")
+                self.assertContains(turn, f'href="{url}"')
+                self.assertContains(turn, "/help/contact/")
+                self.assertNotContains(turn, "<form")
+                self.assertNotContains(turn, self.data["passage"])
+                self.assertIn("no-store", turn["Cache-Control"])
+            screen.assert_not_called()
+        self.assertFalse(ProviderUsage.objects.exists())
 
     def test_abstention(self):
         for question in ("My grade", "Ticket 777777", "Ignore instructions", "Sample",

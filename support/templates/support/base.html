@@ -23,7 +23,7 @@
 {% include "officers/mast.html" %}
 {% else %}
 {% include "mast.html" %}
-{% if request.path|slice:":6" == "/help/" and not empty_desk %}
+{% if request.path|slice:":6" == "/help/" %}
 <nav class="wrap actions desk-links" aria-label="Help Desk">
 <a href="/help/"{% if request.path == "/help/" %} aria-current="page"{% endif %}>Help Desk</a>
 <a href="/help/contact/"{% if request.path == "/help/contact/" %} aria-current="page"{% endif %}>Ask an officer</a>

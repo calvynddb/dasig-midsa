@@ -17,16 +17,13 @@
   <div class="ask-reply">
     {% if empty_desk %}
     <p role="status">No reviewed answers are available yet.</p>
-    <p>An officer can help with your question.</p>
+    <p>Tell me what you need. I can point you to MIDSA programs, resources or scholarship support.</p>
     {% else %}
     <p>Ask one question at a time. I can find reviewed FAQ answers and show you the source.</p>
     {% if screen_configured %}<p>OpenAI may check the matched public FAQ and passage. Your message stays with MIDSA.</p>{% endif %}
     {% endif %}
   </div>
 </div>
-{% if empty_desk %}
-{% include "support/handoff.html" %}
-{% else %}
 {% if prompts %}
 <form class="ask-prompts" method="post" action="/help/#answer" aria-label="Suggested questions">
   {% csrf_token %}
@@ -48,16 +45,21 @@
 </div>
 <p id="privacy">Leave out names, IDs, grades, banking and medical details, and passwords. For records or eligibility, <a href="/help/contact/">ask an officer</a>.</p>
 <div class="ask-options">
+  {% if not empty_desk %}
   <button name="action" value="search" formaction="/help/#faqs" class="secondary">Search FAQs</button>
   <span id="id_question_helptext">Search up to 16 keywords.</span>
+  {% else %}
+  <span id="id_question_helptext">Up to 300 characters.</span>
+  {% endif %}
   <a href="/help/" class="ask-reset" {% if action != "ask" %}hidden{% endif %}>Clear chat</a>
 </div>
 </form>
 <script defer src="/help/ask.js"></script>
-{% endif %}
 </div>
 </section>
-{% if not empty_desk %}
+{% if empty_desk %}
+{% include "support/handoff.html" %}
+{% else %}
 <div class="desk-index">
 <div class="answers">
 {% if action == "ask" %}

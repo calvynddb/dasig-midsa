@@ -6,7 +6,7 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from .answers import screen, select, suggestions
+from .answers import screen, select, suggestions, terms
 from .common import allowed, endpoint
 from .knowledge_models import Source
 from .models import ProviderUsage
@@ -62,8 +62,7 @@ def help_desk(request):
             # Never silently truncate competing evidence. A larger library needs
             # an indexed candidate search before increasing this bound.
             candidates = list(sources[:501])
-            if not candidates:
-                return render(request, "support/help.html", {"empty_desk": True})
+            context["empty_desk"] = not candidates
             if len(candidates) > 500:
                 answer, reason = None, "Please narrow your search using the FAQ or ask an officer."
             else:
@@ -83,6 +82,16 @@ def help_desk(request):
                         context["answer"] = current
                 if "answer" not in context:
                     reason = "I couldn’t confirm this guidance. Please check with an officer."
+            if "answer" not in context:
+                topics = terms(query)
+                if topics & {"scholarship", "scholarships", "dost", "sei", "stipend", "allowance"}:
+                    context["destination"] = ("https://helpdesk.sei.dost.gov.ph/", "DOST-SEI Helpdesk")
+                elif topics & {"program", "programs", "tutorials", "tutoring", "dungawisko", "printing"}:
+                    context["destination"] = ("/about/#programs", "MIDSA programs")
+                elif topics & {"ticket", "request", "status", "replies"}:
+                    context["destination"] = ("/help/status/", "Check a request")
+                elif topics & {"form", "resources", "documents", "resource"}:
+                    context["destination"] = ("/resources/", "MIDSA resources")
             context["reason"] = reason
             context["asked"] = query
             context["form"] = Query()
