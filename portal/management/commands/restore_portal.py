@@ -21,6 +21,8 @@ class Command(BaseCommand):
         parser.add_argument("--replace", action="store_true")
 
     def handle(self, backup, verify_only, replace, **options):
+        if settings.PRODUCTION:
+            raise CommandError("This command requires local filesystem storage.")
         root = settings.DATA_DIR
         backup = backup.resolve()
         recovery.check_location(backup)

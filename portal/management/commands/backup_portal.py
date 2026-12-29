@@ -18,6 +18,8 @@ class Command(BaseCommand):
         parser.add_argument("--output", required=True, type=Path)
 
     def handle(self, output, **options):
+        if settings.PRODUCTION:
+            raise CommandError("This command requires local filesystem storage.")
         output = output.resolve()
         recovery.check_location(output)
         now = timezone.now()

@@ -153,6 +153,8 @@ class Command(BaseCommand):
         parser.add_argument("--dry-run", action="store_true")
 
     def handle(self, source, dry_run, **options):
+        if settings.PRODUCTION:
+            raise CommandError("This command requires local filesystem storage.")
         try:
             data = json.loads((source / "news.json").read_text(encoding="utf-8"))
             if not isinstance(data, dict):

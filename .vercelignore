@@ -1,0 +1,14 @@
+.venv/
+.qa/
+var/
+var-previous-*/
+.env*
+*.sqlite3*
+uploads/
+news.json*
+node_modules/
+docs/
+tools/
+package.json
+package-lock.json
+**/__pycache__/

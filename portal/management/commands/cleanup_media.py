@@ -17,6 +17,8 @@ class Command(BaseCommand):
         mode.add_argument("--dry-run", action="store_true")
 
     def handle(self, apply, **options):
+        if settings.PRODUCTION:
+            raise CommandError("This command requires local filesystem storage.")
         cutoff = timezone.now() - timedelta(hours=24)
         root = Path(settings.MEDIA_ROOT) / "covers"
         failed = []

@@ -58,3 +58,15 @@ AUTH_PASSWORD_VALIDATORS = [
 if os.environ.get("MIDSA_ALLOWED_HOSTS"):
     ALLOWED_HOSTS = [host.strip() for host in os.environ["MIDSA_ALLOWED_HOSTS"].split(",") if host.strip()]
 MIDDLEWARE.insert(0, "portal.public.security_headers")
+
+WSGI_APPLICATION = "server.application"
+PRODUCTION = bool(os.environ.get("VERCEL") == "1" or os.environ.get("VERCEL_ENV")
+                  or os.environ.get("MIDSA_PRODUCTION") == "1" or os.environ.get("DATABASE_URL"))
+if PRODUCTION:
+    from .deployment import production_config
+
+    SECRET_KEY, ALLOWED_HOSTS, DATABASES["default"] = production_config(os.environ)
+    STORAGES = {"default": {"BACKEND": "portal.storage.PrivateCoverStorage"}}
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    CSRF_TRUSTED_ORIGINS = ["https://" + host for host in ALLOWED_HOSTS]

@@ -1,4 +1,4 @@
-"""Local development entry point. Never use this server for public hosting."""
+"""Export WSGI for Vercel. The command-line HTTP server is local only."""
 import os
 
 from django.core.servers.basehttp import ThreadedWSGIServer, WSGIRequestHandler
@@ -19,6 +19,8 @@ if __name__ == "__main__":
     from django.db import connection
     from django.db.migrations.executor import MigrationExecutor
 
+    if settings.PRODUCTION:
+        raise SystemExit("Use the WSGI application in production.")
     if not settings.DATA_DIR.is_dir():
         raise SystemExit("Initialize storage with python manage.py migrate first.")
     executor = MigrationExecutor(connection)

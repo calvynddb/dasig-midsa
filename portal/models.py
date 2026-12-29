@@ -196,3 +196,8 @@ class HighlightRevision(models.Model):
             except OSError:
                 pass
         return ""
+
+
+class PrivateCover(models.Model):
+    name = models.CharField(primary_key=True, max_length=255)
+    content = models.BinaryField()
