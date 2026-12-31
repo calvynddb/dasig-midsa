@@ -29,10 +29,20 @@
   <button type="button" role="tab" aria-selected="true" data-studio-tab="write">Write</button>
   <button type="button" role="tab" aria-selected="false" data-studio-tab="preview">Live preview</button>
 </div>
-<div class="editor-studio" data-news-studio data-today="<%= today %>" data-initial-cover="<%= story && story.image ? story.image : '' %>" data-is-new="<%= story ? '0' : '1' %>">
+<div class="editor-studio" data-news-studio data-today="<%= today %>" data-initial-cover="<%= story && story.image ? story.image : '' %>" data-is-new="<%= story ? '0' : '1' %>" data-draft-key="<%= story ? 'story-' + story.id : 'new' %>">
   <form class="panel studio-form" method="post" enctype="multipart/form-data" data-warn>
     <input type="hidden" name="version" value="<%= story ? story.version : 0 %>">
-    <h2>Article details</h2>
+    <div class="draft-banner" data-draft-banner role="status" hidden>
+      <p data-draft-banner-text>Unsaved local draft found.</p>
+      <div class="draft-banner-actions">
+        <button type="button" data-draft-restore>Restore draft</button>
+        <button type="button" class="secondary" data-draft-discard>Discard</button>
+      </div>
+    </div>
+    <div class="studio-form-head">
+      <h2>Article details</h2>
+      <span class="draft-save-state" data-draft-state aria-live="polite"></span>
+    </div>
     <div><label for="id_title">Headline</label><input id="id_title" name="title" value="<%= values.title || '' %>" required maxlength="200"></div>
     <div><label for="id_slug">Address slug (optional)</label><input id="id_slug" name="slug" value="<%= values.slug || '' %>" maxlength="120" placeholder="auto-generated from headline"></div>
     <div class="studio-row">
@@ -113,6 +123,19 @@
         <p class="preview-card-excerpt" data-pv-card-excerpt></p>
       </div>
     </div>
+    <section class="readiness-box" aria-label="Pre-publish editorial checklist">
+      <div class="readiness-head">
+        <h3>Editorial checklist</h3>
+        <span class="readiness-score" data-readiness-score aria-live="polite">0 / 5 ready</span>
+      </div>
+      <ul class="readiness-list" data-readiness-list>
+        <li data-check="headline"><span class="check-mark" aria-hidden="true">·</span><span data-check-text>Headline length</span></li>
+        <li data-check="excerpt"><span class="check-mark" aria-hidden="true">·</span><span data-check-text>Summary excerpt</span></li>
+        <li data-check="body"><span class="check-mark" aria-hidden="true">·</span><span data-check-text>Story body length</span></li>
+        <li data-check="alt"><span class="check-mark" aria-hidden="true">·</span><span data-check-text>Cover image alt text</span></li>
+        <li data-check="schedule"><span class="check-mark" aria-hidden="true">·</span><span data-check-text>Manila publication date</span></li>
+      </ul>
+    </section>
   </aside>
 </div>
 <script defer src="/news-editor.js"></script>

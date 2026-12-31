@@ -1,0 +1,8 @@
+{
+  "name": "MIDSA — MSU-IIT DOST Scholars’ Association",
+  "description": "Official portal for MSU-IIT DOST-SEI scholars featuring MIDSA Bulletin news, official resources, officer editorial tools, and Ask Pulse grounded AI guidance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -304,15 +304,12 @@ trackCurrent(nav);
 trackCurrent(document.querySelector('.desk-links'));
 const chart = document.querySelector('.cohort-chart');
 if (chart) {
-  const dotsWrap = chart.querySelector('.dots');
   const groups = [...chart.querySelectorAll('.dots span')];
   const barSegments = [...chart.querySelectorAll('.cohort-bar span')];
   const keys = [...chart.querySelectorAll('ul button')];
   const shareReadout = chart.querySelector('.cohort-share');
-  const modeBtn = chart.querySelector('.dot-mode-btn');
   const chartTotal = Number(chart.dataset.total) || keys.reduce((acc, k) => acc + Number(k.dataset.count || 0), 0);
   let selected = null;
-  let spiralActive = false;
 
   function show(active) {
     groups.forEach((group, i) => {
@@ -350,48 +347,6 @@ if (chart) {
     key.addEventListener('focus', () => show(key));
     key.addEventListener('blur', () => show(selected));
   });
-
-  if (modeBtn && dotsWrap) {
-    modeBtn.hidden = false;
-    const allDots = [...dotsWrap.querySelectorAll('i')];
-    const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
-
-    function layoutSpiral() {
-      if (!spiralActive) return;
-      const rect = dotsWrap.getBoundingClientRect();
-      const maxR = Math.max(85, Math.min(rect.width * 0.44, rect.height * 0.45));
-      const scale = maxR / Math.sqrt(allDots.length);
-      allDots.forEach((dot, i) => {
-        const r = scale * Math.sqrt(i + 0.5);
-        const theta = i * GOLDEN_ANGLE;
-        const x = (r * Math.cos(theta)).toFixed(1);
-        const y = (r * Math.sin(theta)).toFixed(1);
-        dot.style.opacity = '1';
-        dot.style.transform = `translate3d(${x}px,${y}px,0)`;
-      });
-    }
-
-    function setSpiral(on) {
-      spiralActive = on;
-      dotsWrap.classList.remove('forming');
-      dotsWrap.classList.toggle('phyllotaxis', on);
-      modeBtn.setAttribute('aria-pressed', String(on));
-      modeBtn.textContent = on ? 'Grid view' : 'Spiral view';
-      if (on) {
-        layoutSpiral();
-      } else {
-        allDots.forEach(dot => {
-          dot.style.transform = '';
-          dot.style.opacity = '1';
-        });
-      }
-    }
-
-    modeBtn.addEventListener('click', () => setSpiral(!spiralActive));
-    window.addEventListener('resize', () => {
-      if (spiralActive) layoutSpiral();
-    });
-  }
 }
 
 function setupPrograms(rail) {
@@ -573,9 +528,17 @@ function setupPrograms(rail) {
   window.addEventListener('pointercancel', release);
   rail.addEventListener('click', event => {
     if (moved && event.detail) return event.preventDefault();
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const card = event.target.closest('article');
-    if (!card || event.target.closest('a[href]')) return;
-    originals[cards.indexOf(card) % count].querySelector('a')?.click();
+    if (!card) return;
+    const original = originals[cards.indexOf(card) % count];
+    if (openProgramDrawer(original, event.target.closest('a') || original)) {
+      event.preventDefault();
+      return;
+    }
+    if (!event.target.closest('a[href]')) {
+      original.querySelector('a')?.click();
+    }
   });
   new ResizeObserver(size).observe(rail);
   new IntersectionObserver(([entry]) => {
@@ -586,141 +549,56 @@ function setupPrograms(rail) {
   size();
   preference();
 }
+
+function openProgramDrawer(card, returnFocusTo) {
+  const drawer = document.getElementById('program-drawer');
+  if (!drawer || typeof drawer.showModal !== 'function' || !card?.dataset?.programTitle) return false;
+  const catEl = drawer.querySelector('[data-drawer-category]');
+  const titleEl = drawer.querySelector('[data-drawer-title]');
+  const summaryEl = drawer.querySelector('[data-drawer-summary]');
+  const qWrap = drawer.querySelector('[data-drawer-question-wrap]');
+  const qEl = drawer.querySelector('[data-drawer-question]');
+  const primaryLink = drawer.querySelector('[data-drawer-primary]');
+
+  if (catEl) catEl.textContent = card.dataset.programCategory || 'MIDSA Program';
+  if (titleEl) titleEl.textContent = card.dataset.programTitle || '';
+  if (summaryEl) summaryEl.textContent = card.dataset.programSummary || '';
+  const sampleQ = (card.dataset.programQuestion || '').trim();
+  if (qWrap && qEl) {
+    qWrap.hidden = !sampleQ;
+    qEl.textContent = sampleQ ? `“${sampleQ}”` : '';
+  }
+  if (primaryLink) {
+    primaryLink.href = card.dataset.programUrl || '/about/#programs';
+    primaryLink.textContent = card.dataset.programIsArticle === '1' ? 'Read story' : 'View on About MIDSA';
+  }
+  drawer._returnFocus = returnFocusTo || null;
+  if (!drawer.open) drawer.showModal();
+  drawer.querySelector('[data-drawer-close]')?.focus();
+  return true;
+}
+
+(function setupProgramDrawer() {
+  const drawer = document.getElementById('program-drawer');
+  if (!drawer) return;
+  const closeBtn = drawer.querySelector('[data-drawer-close]');
+  closeBtn?.addEventListener('click', () => drawer.close());
+  drawer.addEventListener('click', event => {
+    if (event.target === drawer) drawer.close();
+  });
+  drawer.addEventListener('close', () => {
+    const target = drawer._returnFocus;
+    drawer._returnFocus = null;
+    if (target && typeof target.focus === 'function' && target.isConnected) {
+      target.focus({ preventScroll: true });
+    }
+  });
+})();
+
 const programs = document.querySelector('.program-grid');
 if (programs) setupPrograms(programs);
 
-// Hero interactive architectural blueprint vector field
-(function setupHeroField() {
-  const hero = document.querySelector('.hero');
-  const canvas = hero?.querySelector('.hero-field');
-  if (!hero || !canvas) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  let width = 0, height = 0, dpr = 1;
-  let visible = true;
-  let raf = 0;
-  const pointer = { x: -9999, y: -9999, active: false };
-
-  function resize() {
-    const rect = hero.getBoundingClientRect();
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = Math.max(1, Math.floor(rect.width));
-    height = Math.max(1, Math.floor(rect.height));
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    draw(0);
-  }
-
-  function draw(now) {
-    raf = 0;
-    ctx.clearRect(0, 0, width, height);
-    const step = width < 640 ? 44 : 52;
-    const cols = Math.ceil(width / step) + 1;
-    const rows = Math.ceil(height / step) + 1;
-    const offsetX = (width - (cols - 1) * step) / 2;
-    const offsetY = (height - (rows - 1) * step) / 2;
-    const t = reduced.matches ? 0 : now * 0.00045;
-
-    ctx.lineWidth = 1;
-    for (let r = 0; r < rows; r++) {
-      const y = offsetY + r * step;
-      for (let c = 0; c < cols; c++) {
-        const x = offsetX + c * step;
-        const dx = pointer.x - x;
-        const dy = pointer.y - y;
-        const dist = pointer.active ? Math.hypot(dx, dy) : 9999;
-        const influence = Math.max(0, 1 - dist / 220);
-
-        const baseAngle = Math.sin(c * 0.35 + t) * 0.35 + Math.cos(r * 0.4 - t * 0.8) * 0.25;
-        const angle = influence > 0 ? Math.atan2(dy, dx) * influence + baseAngle * (1 - influence) : baseAngle;
-        const len = 5 + influence * 7;
-
-        const alpha = 0.16 + influence * 0.48;
-        ctx.strokeStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
-        ctx.beginPath();
-        const cx = Math.cos(angle) * len * 0.5;
-        const cy = Math.sin(angle) * len * 0.5;
-        ctx.moveTo(x - cx, y - cy);
-        ctx.lineTo(x + cx, y + cy);
-        ctx.stroke();
-      }
-    }
-    if (visible && !reduced.matches && !document.hidden) {
-      raf = requestAnimationFrame(draw);
-    }
-  }
-
-  hero.addEventListener('pointermove', event => {
-    if (event.pointerType === 'touch') return;
-    const rect = hero.getBoundingClientRect();
-    pointer.x = event.clientX - rect.left;
-    pointer.y = event.clientY - rect.top;
-    pointer.active = true;
-    if (reduced.matches) draw(0);
-  });
-  hero.addEventListener('pointerleave', () => {
-    pointer.active = false;
-    if (reduced.matches) draw(0);
-  });
-
-  new ResizeObserver(resize).observe(hero);
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    if (visible && !raf && !reduced.matches) raf = requestAnimationFrame(draw);
-    else if (!visible && raf) {
-      cancelAnimationFrame(raf);
-      raf = 0;
-    }
-  }).observe(hero);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && visible && !raf && !reduced.matches) raf = requestAnimationFrame(draw);
-  });
-  resize();
-})();
-
-// Hero interactive emblem ink stamp + Patriot Scholar motto cycler
-(function setupHeroEmblem() {
-  const btn = document.querySelector('.emblem-btn');
-  const motto = document.querySelector('.hero-motto');
-  if (!btn || !motto) return;
-  const mottos = [
-    'Lagi’t lagi, para sa agham, teknolohiya, at bayan.',
-    'Patriot Scholars of Mindanao State University – Iligan Institute of Technology.',
-    '797 S&T scholars across six colleges in Iligan City.',
-    'Academic excellence, social responsibility, and servant leadership.'
-  ];
-  let idx = 0;
-  btn.addEventListener('click', () => {
-    idx = (idx + 1) % mottos.length;
-    motto.textContent = mottos[idx];
-    btn.classList.remove('stamped');
-    void btn.offsetWidth;
-    btn.classList.add('stamped');
-  });
-})();
-
-// Live Philippine Standard Time clock in hero coordinate strip
-(function setupManilaClock() {
-  const el = document.getElementById('manila-clock');
-  if (!el) return;
-  const fmt = new Intl.DateTimeFormat('en-PH', {
-    timeZone: 'Asia/Manila',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true
-  });
-  function updateClock() {
-    const now = new Date();
-    el.textContent = `${fmt.format(now)} PHT`;
-    el.setAttribute('datetime', now.toISOString());
-  }
-  updateClock();
-  setInterval(updateClock, 15000);
-})();
-
-// Article reading progress bar, text-size controls, copy link, and spread lightbox
+// Article reading progress bar, text-size controls, and spread lightbox
 (function setupReadingStudio() {
   const article = document.getElementById('article');
   const bar = document.querySelector('.read-progress span');
@@ -809,11 +687,318 @@ if (programs) setupPrograms(programs);
     dialog.addEventListener('click', event => {
       if (event.target === dialog) dialog.close();
     });
+
+    // Touch gestures inside Spread Lightbox: swipe down to close (when fit), double-tap to zoom
+    const stage = dialog.querySelector('.lightbox-stage');
+    if (stage) {
+      let touchStart = null;
+      let lastTap = 0;
+      stage.addEventListener('touchstart', event => {
+        if (event.touches.length !== 1) return;
+        const t = event.touches[0];
+        touchStart = { x: t.clientX, y: t.clientY, time: Date.now() };
+      }, { passive: true });
+      stage.addEventListener('touchend', event => {
+        if (!touchStart || event.changedTouches.length !== 1) return;
+        const t = event.changedTouches[0];
+        const dx = t.clientX - touchStart.x;
+        const dy = t.clientY - touchStart.y;
+        const elapsed = Date.now() - touchStart.time;
+        touchStart = null;
+
+        if (!dialog.classList.contains('zoomed') && dy > 76 && Math.abs(dy) > Math.abs(dx) * 1.4 && elapsed < 500) {
+          dialog.close();
+          return;
+        }
+        if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && elapsed < 260) {
+          const now = Date.now();
+          if (now - lastTap < 300) {
+            setZoom(!dialog.classList.contains('zoomed'));
+            lastTap = 0;
+          } else {
+            lastTap = now;
+          }
+        }
+      }, { passive: true });
+    }
+  }
+
+  // Horizontal swipe gesture between Panel 1 and Panel 2 on two-panel Bulletin articles
+  const bulletin = document.querySelector('.bulletin');
+  const firstPanel = document.getElementById('first-panel');
+  const secondPanel = document.getElementById('second-panel');
+  if (bulletin && firstPanel && secondPanel) {
+    let swipeStart = null;
+    bulletin.addEventListener('touchstart', event => {
+      if (event.touches.length !== 1) return;
+      swipeStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+    }, { passive: true });
+    bulletin.addEventListener('touchend', event => {
+      if (!swipeStart || event.changedTouches.length !== 1) return;
+      const dx = event.changedTouches[0].clientX - swipeStart.x;
+      const dy = event.changedTouches[0].clientY - swipeStart.y;
+      swipeStart = null;
+      if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy) * 1.25) return;
+      if (dx < 0 && firstPanel.checked) secondPanel.checked = true;
+      else if (dx > 0 && secondPanel.checked) firstPanel.checked = true;
+    }, { passive: true });
   }
 })();
 
-// Ctrl+K / Cmd+K Quick Jump command palette
+// Instant search & category filtering on News Archive and Resources Library
+(function setupInstantFilters() {
+  function highlightText(el, query) {
+    if (!el) return;
+    if (!el.dataset.origText) el.dataset.origText = el.textContent || '';
+    const original = el.dataset.origText;
+    const tokens = String(query || '').trim().split(/\s+/).filter(t => t.length >= 2);
+    el.textContent = '';
+    if (!tokens.length) {
+      el.textContent = original;
+      return;
+    }
+    const escaped = tokens.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const re = new RegExp(`(${escaped.join('|')})`, 'gi');
+    let last = 0;
+    let match;
+    while ((match = re.exec(original)) !== null) {
+      if (match.index > last) el.append(document.createTextNode(original.slice(last, match.index)));
+      const mark = document.createElement('mark');
+      mark.className = 'match-hl';
+      mark.textContent = match[0];
+      el.append(mark);
+      last = match.index + match[0].length;
+    }
+    if (last < original.length) el.append(document.createTextNode(original.slice(last)));
+  }
+
+  // 1. News Archive instant filtering (single-page dataset only; paginated falls back to server)
+  const newsRoot = document.querySelector('[data-instant-news]');
+  if (newsRoot && newsRoot.dataset.paginated !== '1') {
+    const form = document.querySelector('.archive-head form');
+    const qInput = form?.querySelector('#q');
+    const catSelect = form?.querySelector('select[name="category"]');
+    const yearSelect = form?.querySelector('select[name="year"]');
+    const grid = newsRoot.querySelector('#grid');
+    const cards = grid ? [...grid.querySelectorAll('.card')] : [];
+    const countEl = newsRoot.querySelector('#count');
+    const clearLink = newsRoot.querySelector('#clear');
+    const emptyEl = newsRoot.querySelector('[data-filter-empty]');
+    const resetBtn = newsRoot.querySelector('[data-filter-reset]');
+    const filterSummary = form?.querySelector('details summary');
+
+    if (form && cards.length) {
+      let timer = null;
+      function applyNewsFilter(syncUrl) {
+        const q = (qInput?.value || '').trim();
+        const cat = (catSelect?.value || '').trim();
+        const year = (yearSelect?.value || '').trim();
+        const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
+
+        let visibleCount = 0;
+        for (const card of cards) {
+          const cardCat = card.dataset.cat || '';
+          const cardYear = card.dataset.year || '';
+          const hay = `${card.dataset.title || ''} ${card.dataset.excerpt || ''} ${card.dataset.catName || ''}`.toLowerCase();
+          const ok =
+            (!cat || cardCat === cat) &&
+            (!year || cardYear === year) &&
+            tokens.every(tok => hay.includes(tok));
+          card.hidden = !ok;
+          if (ok) visibleCount += 1;
+          highlightText(card.querySelector('h2, h3'), q);
+          highlightText(card.querySelector('p'), q);
+        }
+
+        const catLabel = cat && catSelect ? catSelect.options[catSelect.selectedIndex]?.textContent?.trim() : '';
+        if (countEl) {
+          let text = `${visibleCount} stor${visibleCount === 1 ? 'y' : 'ies'}`;
+          if (q) text += ` for “${q}”`;
+          if (catLabel) text += ` · ${catLabel}`;
+          if (year) text += ` · ${year}`;
+          countEl.textContent = text;
+        }
+        const activeFilterCount = (cat ? 1 : 0) + (year ? 1 : 0);
+        if (filterSummary) {
+          filterSummary.textContent = activeFilterCount ? `Filters (${activeFilterCount})` : 'Filters';
+        }
+        if (clearLink) clearLink.hidden = !(q || cat || year);
+        if (emptyEl) emptyEl.hidden = visibleCount > 0;
+        if (grid) grid.hidden = visibleCount === 0;
+
+        if (syncUrl && window.history?.replaceState) {
+          const params = new URLSearchParams();
+          if (q) params.set('q', q);
+          if (cat) params.set('category', cat);
+          if (year) params.set('year', year);
+          const qs = params.toString();
+          history.replaceState(null, '', qs ? `/news.html?${qs}` : '/news.html');
+        }
+      }
+
+      qInput?.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => applyNewsFilter(true), 120);
+      });
+      catSelect?.addEventListener('change', () => applyNewsFilter(true));
+      yearSelect?.addEventListener('change', () => applyNewsFilter(true));
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        clearTimeout(timer);
+        applyNewsFilter(true);
+        newsRoot.focus({ preventScroll: true });
+      });
+      const resetAll = event => {
+        event.preventDefault();
+        if (qInput) qInput.value = '';
+        if (catSelect) catSelect.value = '';
+        if (yearSelect) yearSelect.value = '';
+        applyNewsFilter(true);
+        qInput?.focus();
+      };
+      clearLink?.addEventListener('click', resetAll);
+      resetBtn?.addEventListener('click', resetAll);
+    }
+  }
+
+  // 2. Resources Library instant filtering (single-page dataset only)
+  const libRoot = document.querySelector('[data-instant-resources]');
+  if (libRoot && libRoot.dataset.paginated !== '1') {
+    const form = libRoot.querySelector('.library-filters');
+    const qInput = form?.querySelector('input[name="q"]');
+    const catSelect = form?.querySelector('select[name="category"]');
+    const clearLink = form?.querySelector('[data-lib-clear]');
+    const listWrap = libRoot.querySelector('.library-list');
+    const rows = listWrap ? [...listWrap.querySelectorAll('article')] : [];
+    const countEl = libRoot.querySelector('[data-lib-count]');
+    const emptyEl = libRoot.querySelector('[data-lib-empty]');
+    const resetBtn = libRoot.querySelector('[data-lib-reset]');
+
+    if (form && rows.length) {
+      let timer = null;
+      function applyLibFilter(syncUrl) {
+        const q = (qInput?.value || '').trim();
+        const cat = (catSelect?.value || '').trim();
+        const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
+
+        let visibleCount = 0;
+        for (const row of rows) {
+          const rowCat = row.dataset.category || '';
+          const hay = (row.dataset.search || '').toLowerCase();
+          const ok = (!cat || rowCat === cat) && tokens.every(tok => hay.includes(tok));
+          row.hidden = !ok;
+          if (ok) visibleCount += 1;
+          highlightText(row.querySelector('h2 a'), q);
+          highlightText(row.querySelector('div > p'), q);
+        }
+
+        if (countEl) {
+          let text = `${visibleCount} resource${visibleCount === 1 ? '' : 's'}`;
+          if (q) text += ` for “${q}”`;
+          if (cat) text += ` · ${cat}`;
+          countEl.textContent = text;
+        }
+        if (clearLink) clearLink.hidden = !(q || cat);
+        if (listWrap) listWrap.hidden = visibleCount === 0;
+        if (emptyEl) emptyEl.hidden = visibleCount > 0;
+
+        if (syncUrl && window.history?.replaceState) {
+          const params = new URLSearchParams();
+          if (q) params.set('q', q);
+          if (cat) params.set('category', cat);
+          const qs = params.toString();
+          history.replaceState(null, '', qs ? `/resources/?${qs}` : '/resources/');
+        }
+      }
+
+      qInput?.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => applyLibFilter(true), 120);
+      });
+      catSelect?.addEventListener('change', () => applyLibFilter(true));
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        clearTimeout(timer);
+        applyLibFilter(true);
+      });
+      const resetAll = event => {
+        event.preventDefault();
+        if (qInput) qInput.value = '';
+        if (catSelect) catSelect.value = '';
+        applyLibFilter(true);
+        qInput?.focus();
+      };
+      clearLink?.addEventListener('click', resetAll);
+      resetBtn?.addEventListener('click', resetAll);
+    }
+  }
+})();
+
+// Compact floating Back-to-Top button on long public pages
+(function setupFloatingBackToTop() {
+  const btn = document.querySelector('[data-float-top]');
+  if (!btn) return;
+  const footer = document.querySelector('footer');
+  let footerVisible = false;
+  let ticking = false;
+
+  function sync() {
+    ticking = false;
+    const pastThreshold = window.scrollY > window.innerHeight * 1.2;
+    const show = pastThreshold && !footerVisible;
+    btn.hidden = false;
+    btn.classList.toggle('is-visible', show);
+  }
+
+  if (footer && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      footerVisible = entry.isIntersecting;
+      sync();
+    }, { threshold: 0.05 }).observe(footer);
+  }
+
+  window.addEventListener('scroll', () => {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(sync);
+    }
+  }, { passive: true });
+
+  btn.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: reduced.matches ? 'instant' : 'smooth' });
+  });
+  sync();
+})();
+
+// Ctrl+K / Cmd+K Quick Jump command palette with Recent Pages & Ask Pulse handoff
 (function setupQuickJump() {
+  const RECENT_KEY = 'midsa_recent_pages';
+  const HANDOFF_KEY = 'midsa_pulse_handoff';
+
+  // Record current public page visit (never record officer routes or search queries)
+  (function recordRecent() {
+    if (location.pathname.startsWith('/officers/')) return;
+    try {
+      const url = location.pathname + (location.pathname === '/article.html' ? location.search : '');
+      const cleanTitle = (document.title || 'MIDSA').replace(/\s*·\s*MIDSA.*$/i, '').trim() || 'MIDSA';
+      const existing = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      const list = Array.isArray(existing) ? existing.filter(x => x && x.url !== url) : [];
+      list.unshift({ url, title: cleanTitle, meta: 'Visited recently' });
+      localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 5)));
+    } catch {}
+  })();
+
+  function getRecentPages() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      if (!Array.isArray(parsed)) return [];
+      const current = location.pathname + (location.pathname === '/article.html' ? location.search : '');
+      return parsed.filter(x => x && x.url && x.url !== current).slice(0, 4);
+    } catch {
+      return [];
+    }
+  }
+
   const dialog = document.getElementById('quick-jump');
   const triggers = [...document.querySelectorAll('[data-quick-jump]')];
   if (!dialog || typeof dialog.showModal !== 'function') return;
@@ -848,7 +1033,8 @@ if (programs) setupPrograms(programs);
 
   function renderList(query) {
     if (!list) return;
-    const needle = String(query || '').trim().toLowerCase();
+    const raw = String(query || '').trim();
+    const needle = raw.toLowerCase();
     const filtered = (items || []).filter(item => {
       if (!needle) return true;
       const hay = `${item.title} ${item.meta} ${item.group}`.toLowerCase();
@@ -856,18 +1042,27 @@ if (programs) setupPrograms(programs);
     });
 
     list.textContent = '';
-    if (!filtered.length) {
+    const groups = new Map();
+
+    if (!needle) {
+      const recents = getRecentPages();
+      if (recents.length) groups.set('Recent', recents);
+    }
+
+    for (const item of filtered.slice(0, 18)) {
+      if (!groups.has(item.group)) groups.set(item.group, []);
+      groups.get(item.group).push(item);
+    }
+
+    const wordCount = raw ? raw.split(/\s+/).filter(Boolean).length : 0;
+    const showPulseHandoff = raw.length >= 6 || wordCount >= 2;
+
+    if (!groups.size && !showPulseHandoff) {
       const li = document.createElement('li');
       li.className = 'jump-empty';
       li.textContent = 'No matching MIDSA pages, stories, or programs.';
       list.append(li);
       return;
-    }
-
-    const groups = new Map();
-    for (const item of filtered.slice(0, 18)) {
-      if (!groups.has(item.group)) groups.set(item.group, []);
-      groups.get(item.group).push(item);
     }
 
     let flatIndex = 0;
@@ -891,6 +1086,27 @@ if (programs) setupPrograms(programs);
         list.append(li);
       }
     }
+
+    if (showPulseHandoff) {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = '/help/#answer';
+      a.className = 'jump-ask-pulse';
+      a.dataset.jumpIdx = String(flatIndex++);
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = `Ask Pulse: “${raw.slice(0, 68)}” →`;
+      const metaSmall = document.createElement('small');
+      metaSmall.textContent = 'Help Desk AI';
+      a.append(titleSpan, metaSmall);
+      a.addEventListener('click', () => {
+        try {
+          sessionStorage.setItem(HANDOFF_KEY, raw.slice(0, 300));
+        } catch {}
+      });
+      li.append(a);
+      list.append(li);
+    }
+
     activeIdx = 0;
     syncActive();
   }

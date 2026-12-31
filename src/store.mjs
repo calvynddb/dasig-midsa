@@ -31,6 +31,75 @@ export const PROGRAMS_MAP = {
   midsapparel: 'MIDSApparel',
 };
 
+export const PROGRAM_META = {
+  dungawisko: {
+    category: 'Academic support',
+    fullDescription:
+      'Scholars lead review sessions on difficult subjects before major exams.',
+    sampleQuestion: 'Is a DungawIsko review planned for [subject]?',
+  },
+  midsaccelerate: {
+    category: 'Academic support',
+    fullDescription:
+      'Aspiring DOST-SEI scholars prepare for the qualifying exam with practice sessions, mentoring and wellness guidance.',
+    sampleQuestion: '',
+  },
+  bisig: {
+    category: 'Scholar development',
+    fullDescription:
+      'Bridging Interventions to Strengthen Individuals with Guidance offers webinars and symposiums on finances, health, productivity, stress management and youth leadership.',
+    sampleQuestion: '',
+  },
+  leadership: {
+    category: 'Scholar development',
+    fullDescription:
+      'MIDSA encourages scholars to join DOST-SEI’s Scholars’ Leadership Camp, National Patriot Scholars Congress and Scholars Technopreneurship Training Program.',
+    sampleQuestion: '',
+  },
+  midsakuna: {
+    category: 'Service and community',
+    fullDescription:
+      'Scholars learn disaster preparedness and response skills. MIDSA also provides financial and material aid during disasters.',
+    sampleQuestion: '',
+  },
+  midsagakay: {
+    category: 'Service and community',
+    fullDescription:
+      'Volunteers organize donation drives, literacy activities and educational support for underserved communities.',
+    sampleQuestion: 'How can I help with a MIDSAgakay activity?',
+  },
+  midserbisyo: {
+    category: 'Service and community',
+    fullDescription:
+      'MIDSerbisyo covers printing, free water refills and school supplies.',
+    sampleQuestion: 'Is printing available, and where should I go?',
+  },
+  'organization-fair': {
+    category: 'Community and scholar identity',
+    fullDescription:
+      'Scholars introduce MIDSA to the campus community at the Institute’s annual fair.',
+    sampleQuestion: '',
+  },
+  'general-assembly': {
+    category: 'Community and scholar identity',
+    fullDescription:
+      'Members raise concerns, discuss policies and make decisions together.',
+    sampleQuestion: '',
+  },
+  'alay-sa-graduates': {
+    category: 'Community and scholar identity',
+    fullDescription:
+      'MIDSA honors graduating scholars for their academic achievements and service.',
+    sampleQuestion: '',
+  },
+  midsapparel: {
+    category: 'Community and scholar identity',
+    fullDescription:
+      'Shirts, lanyards and accessories celebrate scholar identity and support future activities.',
+    sampleQuestion: '',
+  },
+};
+
 const SEED_PROGRAMS = [
   {
     title: 'DungawIsko MIDSA Tutorials',
@@ -364,6 +433,7 @@ export function getPublishedHighlights() {
     } else if (live.articleId && liveArticlesById.has(live.articleId)) {
       destination = `/article.html?slug=${encodeURIComponent(liveArticlesById.get(live.articleId).slug)}`;
     }
+    const meta = live.target ? PROGRAM_META[live.target] : null;
     rows.push({
       ...live,
       highlightId: h.id,
@@ -371,6 +441,9 @@ export function getPublishedHighlights() {
       destinationLabel: live.articleId
         ? liveArticlesById.get(live.articleId)?.slug || 'Article unavailable (no link)'
         : PROGRAMS_MAP[live.target] || 'No link',
+      programCategory: meta ? meta.category : 'MIDSA Program',
+      fullDescription: meta ? meta.fullDescription : live.description,
+      sampleQuestion: meta ? meta.sampleQuestion : '',
     });
   }
   return rows.sort((a, b) => {

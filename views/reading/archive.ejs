@@ -27,17 +27,18 @@
     <% } %>
   </div>
 </div>
-<div id="results" class="wrap" tabindex="-1">
+<div id="results" class="wrap" tabindex="-1" data-instant-news data-paginated="<%= page.hasOtherPages ? '1' : '0' %>">
   <% if (!Object.keys(categories).length) { %>
     <p>No news has been posted yet. You can still <a href="/resources/">browse resources</a> or <a href="/help/">visit the Help Desk</a>.</p>
   <% } else { %>
     <% for (const notice of notices) { %><p><%= notice %></p><% } %>
     <div class="heading">
       <p role="status" id="count"><%= page.totalCount %> stor<%= page.totalCount === 1 ? 'y' : 'ies' %><%= state.q ? ` for “${state.q}”` : '' %><%= activeCategory ? ` · ${activeCategory}` : '' %><%= state.year ? ` · ${state.year}` : '' %></p>
-      <% if (Object.keys(state).length || notices.length) { %><a id="clear" href="/news.html">Clear filters</a><% } %>
+      <a id="clear" href="/news.html"<%- (Object.keys(state).length || notices.length) ? '' : ' hidden' %>>Clear filters</a>
     </div>
     <% if (stories.length) { %>
       <div id="grid" class="news-grid"><%- include('./cards') %></div>
+      <p class="filter-empty" data-filter-empty hidden>No stories match your filters. Try another search or <button type="button" class="link-btn" data-filter-reset>clear filters</button>.</p>
     <% } else { %>
       <p>No stories match your filters. Try another search or choose a different year.</p>
     <% } %>

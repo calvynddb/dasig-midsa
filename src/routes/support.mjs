@@ -2,6 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import { routeDestination, selectAnswer, suggestQuestions } from '../answers.mjs';
 import * as helpers from '../helpers.mjs';
+import { askPulse, checkPulseRateLimit, isPulseAiEnabled } from '../pulse_ai.mjs';
 import {
   createTicket,
   getCurrentSources,
@@ -55,6 +56,7 @@ supportRouter.get('/help/', (req, res) => {
   res.render('support/help', {
     title: 'Ask Pulse · Help Desk',
     emptyDesk: candidates.length === 0,
+    aiConfigured: isPulseAiEnabled(),
     prompts: buildPrompts(candidates),
     action: null,
     formError: null,
@@ -69,6 +71,25 @@ supportRouter.get('/help/', (req, res) => {
   });
 });
 
+supportRouter.post('/api/help/chat', async (req, res) => {
+  const ip = req.ip || req.socket?.remoteAddress || 'local';
+  if (!checkPulseRateLimit(ip)) {
+    return res.status(429).json({
+      error: 'Too many requests. Please wait a minute before asking again.',
+    });
+  }
+  const question = String(req.body?.question ?? '').trim();
+  if (!question || question.length > 300) {
+    return res.status(400).json({
+      error: 'Enter a question of up to 300 characters.',
+    });
+  }
+  const history = Array.isArray(req.body?.history) ? req.body.history : [];
+  const result = await askPulse({ question, history });
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json({ asked: question, ...result });
+});
+
 supportRouter.post('/help/', formParser.none(), (req, res) => {
   const candidates = getCurrentSources();
   const question = String(req.body.question ?? '').trim();
@@ -81,6 +102,7 @@ supportRouter.post('/help/', formParser.none(), (req, res) => {
     return res.status(400).render('support/help', {
       title: 'Ask Pulse · Help Desk',
       emptyDesk: candidates.length === 0,
+      aiConfigured: isPulseAiEnabled(),
       prompts: buildPrompts(candidates),
       action: null,
       formError: 'Enter a question of up to 300 characters.',
@@ -113,6 +135,7 @@ supportRouter.post('/help/', formParser.none(), (req, res) => {
     return res.render('support/help', {
       title: 'Ask Pulse · Help Desk',
       emptyDesk: candidates.length === 0,
+      aiConfigured: isPulseAiEnabled(),
       prompts: [],
       action: 'ask',
       formError: null,
@@ -128,6 +151,7 @@ supportRouter.post('/help/', formParser.none(), (req, res) => {
     return res.status(400).render('support/help', {
       title: 'Ask Pulse · Help Desk',
       emptyDesk: candidates.length === 0,
+      aiConfigured: isPulseAiEnabled(),
       prompts: buildPrompts(candidates),
       action: null,
       formError: 'Use up to 16 keywords or choose Send.',
@@ -156,6 +180,7 @@ supportRouter.post('/help/', formParser.none(), (req, res) => {
   return res.render('support/help', {
     title: 'Ask Pulse · Help Desk',
     emptyDesk: candidates.length === 0,
+    aiConfigured: isPulseAiEnabled(),
     prompts: [],
     action: 'search',
     formError: null,

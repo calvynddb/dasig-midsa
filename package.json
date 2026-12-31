@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@google/genai": "^3.12.0",
     "cookie-parser": "^1.4.7",
     "ejs": "^7.0.2",
     "eslint": "^10.17.0",

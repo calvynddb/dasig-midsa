@@ -1,5 +1,10 @@
 <% stories.forEach((item, cardIndex) => { %>
-<a class="card" href="/article.html?slug=<%= encodeURIComponent(item.slug) %><%= typeof suffix !== 'undefined' && suffix ? '&' + suffix : '' %>">
+<a class="card" href="/article.html?slug=<%= encodeURIComponent(item.slug) %><%= typeof suffix !== 'undefined' && suffix ? '&' + suffix : '' %>"
+   data-cat="<%= item.category ? item.category.slug : '' %>"
+   data-cat-name="<%= item.category ? item.category.name : '' %>"
+   data-year="<%= item.publishedAt ? item.publishedAt.slice(0, 4) : '' %>"
+   data-title="<%= item.title || '' %>"
+   data-excerpt="<%= item.preview || item.excerpt || '' %>">
   <div class="<%= item.image && item.image.startsWith('/assets/') ? 'edition' : 'sheet' %>">
     <div class="story-heading">
       <% if (section === 'archive') { %><h2><%- item.headline %></h2><% } else { %><h3><%- item.headline %></h3><% } %>

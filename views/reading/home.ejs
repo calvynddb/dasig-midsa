@@ -1,18 +1,9 @@
 <%- include('./layout-top') %>
   <section class="hero" aria-labelledby="identity">
-    <canvas class="hero-field" aria-hidden="true"></canvas>
     <div class="identity">
-      <button type="button" class="emblem-btn" aria-label="Cycle Patriot Scholar motto" title="Click for MIDSA motto">
-        <img src="/assets/logo.png" width="480" height="418" alt="" fetchpriority="high">
-      </button>
+      <img src="/assets/logo.png" width="480" height="418" alt="" fetchpriority="high">
       <h1 id="identity" aria-label="MIDSA">MIDSA</h1>
       <p>MSU-IIT DOST Scholars’ Association</p>
-      <p class="hero-motto" aria-live="polite">Lagi’t lagi, para sa agham, teknolohiya, at bayan.</p>
-    </div>
-    <div class="hero-strip wrap" aria-label="Campus coordinates and local time">
-      <span>Iligan City · 8.2414° N, 124.2439° E</span>
-      <span>A.Y. <%= academicYear %></span>
-      <span><time id="manila-clock" datetime="">Manila · PHT</time></span>
     </div>
   </section>
   <nav class="quick wrap" aria-label="Scholar shortcuts">
@@ -48,7 +39,6 @@
         <span>Scholars by year</span>
         <span class="cohort-controls">
           <span class="cohort-share" aria-live="polite"><%= scholarTotal %> total</span>
-          <button type="button" class="dot-mode-btn" aria-pressed="false" hidden>Spiral view</button>
         </span>
       </figcaption>
       <div class="dots" aria-hidden="true"><% cohorts.forEach(([label, count], idx) => { %><span><% for (let i = 0; i < count; i++) { %><i class="year-<%= idx + 1 %>"></i><% } %></span><% }) %></div>
@@ -70,7 +60,13 @@
     <div class="program-grid">
       <% if (highlights && highlights.length) { %>
       <% for (const entry of highlights) { %>
-      <article<%- !entry.destination ? ' tabindex="0"' : '' %>>
+      <article<%- !entry.destination ? ' tabindex="0"' : '' %>
+        data-program-title="<%= entry.title %>"
+        data-program-category="<%= entry.programCategory || 'MIDSA Program' %>"
+        data-program-summary="<%= entry.fullDescription || entry.description %>"
+        data-program-question="<%= entry.sampleQuestion || '' %>"
+        data-program-url="<%= entry.destination || '/about/#programs' %>"
+        data-program-is-article="<%= entry.articleId ? '1' : '0' %>">
         <div class="print<%= entry.action === 'seed_public' ? ' program-placeholder' : '' %>">
           <% if (entry.action === 'seed_public') { %>
           <img src="/assets/program-penguin.webp" width="736" height="414" alt="" draggable="false" loading="lazy">
@@ -139,4 +135,22 @@
       <a class="resource" href="https://helpdesk.sei.dost.gov.ph/faqs?category=resources">DOST-SEI scholarship FAQs</a>
     </div>
   </section>
+  <dialog id="program-drawer" class="program-drawer" aria-labelledby="program-drawer-title">
+    <div class="drawer-head">
+      <p class="drawer-kicker" data-drawer-category></p>
+      <button type="button" class="drawer-close" data-drawer-close aria-label="Close program preview">Close</button>
+    </div>
+    <div class="drawer-body">
+      <h2 id="program-drawer-title" data-drawer-title></h2>
+      <p class="drawer-summary" data-drawer-summary></p>
+      <div class="drawer-question" data-drawer-question-wrap hidden>
+        <p class="drawer-q-label">Example scholar question</p>
+        <blockquote data-drawer-question></blockquote>
+      </div>
+      <div class="drawer-actions">
+        <a class="button" href="/about/#programs" data-drawer-primary>View on About MIDSA</a>
+        <a class="button secondary" href="/help/contact/">Ask an officer</a>
+      </div>
+    </div>
+  </dialog>
 <%- include('./layout-bottom') %>

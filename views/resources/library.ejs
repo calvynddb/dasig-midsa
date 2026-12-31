@@ -1,5 +1,5 @@
 <%- include('../workspace/layout-top') %>
-<div class="public-library">
+<div class="public-library" data-instant-resources data-paginated="<%= page.hasOtherPages ? '1' : '0' %>">
 <header>
   <h1>Resources</h1>
   <p>Find current forms and guides by topic or issuing office.</p>
@@ -18,13 +18,13 @@
     </select>
   </label>
   <button type="submit">Search</button>
-  <% if (q || category) { %><a href="/resources/">Clear filters</a><% } %>
+  <a href="/resources/" data-lib-clear<%- (q || category) ? '' : ' hidden' %>>Clear filters</a>
 </form>
 <% if (page.items.length) { %>
-<p class="result-count" role="status"><%= page.totalCount %> resource<%= page.totalCount === 1 ? '' : 's' %></p>
+<p class="result-count" role="status" data-lib-count><%= page.totalCount %> resource<%= page.totalCount === 1 ? '' : 's' %></p>
 <div class="library-list">
 <% for (const v of page.items) { %>
-<article>
+<article data-category="<%= v.category %>" data-search="<%= [v.title, v.category, v.issuer, v.summary].join(' ') %>">
   <p class="library-category"><%= v.category %></p>
   <div>
   <h2><a href="/resources/<%= encodeURIComponent(v.resource.slug) %>/"><%= v.title %></a></h2>
@@ -39,6 +39,7 @@
 </article>
 <% } %>
 </div>
+<p role="status" class="library-status" data-lib-empty hidden>No resources match these filters. Try a shorter search or <button type="button" class="link-btn" data-lib-reset>show all resources</button>.</p>
 <% if (page.hasOtherPages) { %>
 <nav class="actions" aria-label="Pages">
   <% if (page.hasPrevious) { %><a href="?q=<%= encodeURIComponent(q) %>&amp;category=<%= encodeURIComponent(category) %>&amp;page=<%= page.previousPageNumber %>">Previous</a><% } %>

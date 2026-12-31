@@ -37,11 +37,23 @@
   const pvCardTitle = studio.querySelector('[data-pv-card-title]');
   const pvCardExcerpt = studio.querySelector('[data-pv-card-excerpt]');
 
+  const formEl = studio.querySelector('.studio-form');
+  const draftBanner = studio.querySelector('[data-draft-banner]');
+  const draftBannerText = studio.querySelector('[data-draft-banner-text]');
+  const draftRestoreBtn = studio.querySelector('[data-draft-restore]');
+  const draftDiscardBtn = studio.querySelector('[data-draft-discard]');
+  const draftStateEl = studio.querySelector('[data-draft-state]');
+  const readinessScoreEl = studio.querySelector('[data-readiness-score]');
+  const readinessList = studio.querySelector('[data-readiness-list]');
+
   const today = studio.dataset.today || '';
   const isNew = studio.dataset.isNew === '1';
+  const draftStorageKey = `midsa_news_draft_${studio.dataset.draftKey || 'new'}`;
   let slugTouched = !isNew || Boolean(slugEl && slugEl.value.trim());
   let objectUrl = null;
   let coverSrc = studio.dataset.initialCover || '';
+  let saveTimer = null;
+  let pendingDraft = null;
 
   function escapeHtml(value) {
     return String(value ?? '')
@@ -196,7 +208,185 @@
     }
 
     updateSchedule();
+    updateReadiness({ title, excerpt, words, alt, pubDate });
   }
+
+  function setCheckState(key, ok, label) {
+    if (!readinessList) return;
+    const item = readinessList.querySelector(`[data-check="${key}"]`);
+    if (!item) return;
+    item.classList.toggle('is-pass', Boolean(ok));
+    const mark = item.querySelector('.check-mark');
+    const text = item.querySelector('[data-check-text]');
+    if (mark) mark.textContent = ok ? '✓' : '·';
+    if (text) text.textContent = label;
+  }
+
+  function updateReadiness({ title, excerpt, words, alt, pubDate }) {
+    if (!readinessList) return;
+    const checks = [
+      {
+        key: 'headline',
+        ok: title.length >= 6 && title.length <= 110,
+        label:
+          title.length === 0
+            ? 'Headline needed (aim for 6–110 characters)'
+            : title.length > 110
+              ? `Headline is ${title.length} chars (shorten under 110 for clean cards)`
+              : title.length < 6
+                ? `Headline is very short (${title.length} chars)`
+                : `Headline ready (${title.length} chars)`,
+      },
+      {
+        key: 'excerpt',
+        ok: excerpt.length >= 20,
+        label:
+          excerpt.length >= 20
+            ? `Summary excerpt written (${excerpt.length} chars)`
+            : 'Add a summary excerpt for Home and Archive cards',
+      },
+      {
+        key: 'body',
+        ok: words >= 25,
+        label:
+          words >= 25
+            ? `Story body ready (${words} words)`
+            : `Story body has ${words} ${words === 1 ? 'word' : 'words'} (aim for 25+)`,
+      },
+      {
+        key: 'alt',
+        ok: !coverSrc || alt.length >= 5,
+        label: !coverSrc
+          ? 'No cover image attached (optional)'
+          : alt.length >= 5
+            ? 'Cover image alt text provided'
+            : 'Add cover image alt text for accessibility',
+      },
+      {
+        key: 'schedule',
+        ok: Boolean(pubDate && /^\d{4}-\d{2}-\d{2}$/.test(pubDate)),
+        label:
+          today && pubDate > today
+            ? `Scheduled for ${formatLongDate(pubDate)} (Manila)`
+            : pubDate
+              ? `Dated ${formatLongDate(pubDate)} (publishes on approval)`
+              : 'Choose a Manila publication date',
+      },
+    ];
+    let passed = 0;
+    for (const c of checks) {
+      if (c.ok) passed += 1;
+      setCheckState(c.key, c.ok, c.label);
+    }
+    if (readinessScoreEl) {
+      readinessScoreEl.textContent = `${passed} / ${checks.length} ready`;
+    }
+  }
+
+  function snapshotForm() {
+    return {
+      title: titleEl?.value || '',
+      slug: slugEl?.value || '',
+      category: categoryEl?.value || '',
+      publishedAt: dateEl?.value || '',
+      featured: Boolean(featuredEl?.checked),
+      author: authorEl?.value || '',
+      excerpt: excerptEl?.value || '',
+      body: bodyEl?.value || '',
+      alt: altEl?.value || '',
+      caption: captionEl?.value || '',
+      credit: creditEl?.value || '',
+      savedAt: new Date().toISOString(),
+    };
+  }
+
+  function draftsDiffer(a, b) {
+    const keys = ['title', 'slug', 'category', 'publishedAt', 'featured', 'author', 'excerpt', 'body', 'alt', 'caption', 'credit'];
+    return keys.some((k) => a[k] !== b[k]);
+  }
+
+  function formatSavedClock(iso) {
+    try {
+      const dt = new Date(iso);
+      return new Intl.DateTimeFormat('en-PH', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      }).format(dt);
+    } catch {
+      return 'recently';
+    }
+  }
+
+  function clearStoredDraft() {
+    try {
+      localStorage.removeItem(draftStorageKey);
+    } catch {}
+    pendingDraft = null;
+    if (draftBanner) draftBanner.hidden = true;
+  }
+
+  function scheduleAutosave() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try {
+        const snap = snapshotForm();
+        if (!snap.title.trim() && !snap.body.trim() && !snap.excerpt.trim()) return;
+        localStorage.setItem(draftStorageKey, JSON.stringify(snap));
+        if (draftStateEl) {
+          draftStateEl.textContent = `Saved locally · ${formatSavedClock(snap.savedAt)}`;
+        }
+      } catch {}
+    }, 800);
+  }
+
+  function checkSavedDraft() {
+    try {
+      const raw = localStorage.getItem(draftStorageKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || typeof saved !== 'object') return;
+      const current = snapshotForm();
+      if (!draftsDiffer(saved, current)) return;
+      pendingDraft = saved;
+      if (draftBannerText) {
+        draftBannerText.textContent = `Unsaved local draft from ${formatSavedClock(saved.savedAt)}.`;
+      }
+      if (draftBanner) draftBanner.hidden = false;
+    } catch {}
+  }
+
+  draftRestoreBtn?.addEventListener('click', () => {
+    if (!pendingDraft) return;
+    if (titleEl) titleEl.value = pendingDraft.title || '';
+    if (slugEl) {
+      slugEl.value = pendingDraft.slug || '';
+      slugTouched = Boolean(slugEl.value.trim());
+    }
+    if (categoryEl && pendingDraft.category) categoryEl.value = pendingDraft.category;
+    if (dateEl && pendingDraft.publishedAt) dateEl.value = pendingDraft.publishedAt;
+    if (featuredEl) featuredEl.checked = Boolean(pendingDraft.featured);
+    if (authorEl) authorEl.value = pendingDraft.author || '';
+    if (excerptEl) excerptEl.value = pendingDraft.excerpt || '';
+    if (bodyEl) bodyEl.value = pendingDraft.body || '';
+    if (altEl) altEl.value = pendingDraft.alt || '';
+    if (captionEl) captionEl.value = pendingDraft.caption || '';
+    if (creditEl) creditEl.value = pendingDraft.credit || '';
+    if (draftBanner) draftBanner.hidden = true;
+    if (draftStateEl) draftStateEl.textContent = 'Local draft restored';
+    pendingDraft = null;
+    updatePreview();
+  });
+
+  draftDiscardBtn?.addEventListener('click', () => {
+    clearStoredDraft();
+    if (draftStateEl) draftStateEl.textContent = 'Local draft discarded';
+  });
+
+  formEl?.addEventListener('submit', () => {
+    if (saveTimer) clearTimeout(saveTimer);
+    clearStoredDraft();
+  });
 
   // Auto-slug from headline until manually modified
   titleEl?.addEventListener('input', () => {
@@ -204,14 +394,22 @@
       slugEl.value = slugify(titleEl.value);
     }
     updatePreview();
+    scheduleAutosave();
   });
   slugEl?.addEventListener('input', () => {
     slugTouched = slugEl.value.trim().length > 0;
+    scheduleAutosave();
   });
 
   for (const field of [categoryEl, dateEl, featuredEl, authorEl, excerptEl, bodyEl, altEl, captionEl, creditEl]) {
-    field?.addEventListener('input', updatePreview);
-    field?.addEventListener('change', updatePreview);
+    field?.addEventListener('input', () => {
+      updatePreview();
+      scheduleAutosave();
+    });
+    field?.addEventListener('change', () => {
+      updatePreview();
+      scheduleAutosave();
+    });
   }
 
   // Instant local cover preview + 5 MB validation
@@ -319,5 +517,6 @@
     studio.dataset.mobileView = 'write';
   }
 
+  checkSavedDraft();
   updatePreview();
 })();

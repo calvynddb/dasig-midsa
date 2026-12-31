@@ -175,3 +175,23 @@ display:block;width:100%;border:1px solid var(--muted);border-radius:.25rem;back
   @keyframes desk-hello{50%{transform:translateY(-7px)}}
 }
 @media(forced-colors:active){.faq summary::after{background:ButtonText;clip-path:polygon(0 30%,50% 80%,100% 30%,100% 10%,50% 60%,0 10%)}}
+
+/* Grounded Pulse AI citations & follow-ups */
+.pulse-meta{font-size:.86rem;color:var(--muted);margin:0 0 .35rem}
+.pulse-notice{font-size:.84rem;color:var(--muted);margin-top:.55rem}
+.pulse-sources{list-style:none;padding:0;margin:.75rem 0 0;display:grid;gap:.4rem}
+.pulse-sources a{
+  display:flex;flex-direction:column;gap:.1rem;padding:.5rem .7rem;background:white;
+  border:1px solid #c5daf1;border-radius:.2rem;text-decoration:none;color:var(--ink)
+}
+.pulse-sources a:hover{border-color:var(--blue);background:#f7fbff}
+.pulse-source-title{font-weight:750;font-size:.88rem;color:var(--blue)}
+.pulse-sources small{background:none;padding:0;border-radius:0;font-size:.78rem;color:var(--muted);font-weight:600}
+.pulse-followups{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.75rem}
+.pulse-followups button{
+  min-height:38px;padding:.35rem .75rem;border:1px solid #9ec2e8;border-radius:.2rem;
+  background:white;color:var(--blue);font-size:.86rem;font-weight:700;text-align:left
+}
+.pulse-followups button:hover{background:var(--blue);color:white;border-color:var(--blue)}
+.pulse-escalate{font-size:.88rem;margin-top:.65rem;padding-top:.55rem;border-top:1px solid #cde0f5}
+
