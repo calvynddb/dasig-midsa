@@ -10,3 +10,5 @@ var/
 
 var-previous-*/
 firebase-applet-config.json
+dist-public/
+public/assets/aistudio/

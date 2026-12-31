@@ -35,4 +35,38 @@ for (const file of ejsFiles) {
   ejs.compile(source, { filename: path.resolve(file) });
 }
 
+// Assemble static CDN output for Vercel (CSS, JS, fonts, images)
+const outDir = path.resolve('dist-public');
+fs.rmSync(outDir, { recursive: true, force: true });
+fs.mkdirSync(outDir, { recursive: true });
+
+const rootAssets = [
+  'site.css',
+  'site.js',
+  'editor.css',
+  'officers.css',
+  'workspace.css',
+  'workspace.js',
+];
+for (const asset of rootAssets) {
+  if (fs.existsSync(asset)) {
+    fs.copyFileSync(asset, path.join(outDir, asset));
+  }
+}
+
+function copyStaticDir(src, dest) {
+  if (!fs.existsSync(src)) return;
+  fs.mkdirSync(dest, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    if (entry.name === 'aistudio' || entry.name.startsWith('.')) continue;
+    const from = path.join(src, entry.name);
+    const to = path.join(dest, entry.name);
+    if (entry.isDirectory()) copyStaticDir(from, to);
+    else fs.copyFileSync(from, to);
+  }
+}
+
+copyStaticDir(path.resolve('assets'), path.join(outDir, 'assets'));
+copyStaticDir(path.resolve('public'), outDir);
+
 console.log(`Build checks passed (${jsFiles.length} scripts, ${ejsFiles.length} EJS templates).`);

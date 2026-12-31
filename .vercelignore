@@ -10,3 +10,4 @@ node_modules/
 docs/
 **/__pycache__/
 firebase-applet-config.json
+public/assets/aistudio/

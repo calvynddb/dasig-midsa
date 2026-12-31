@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "buildCommand": "npm run build",
-  "outputDirectory": "public",
+  "outputDirectory": "dist-public",
   "rewrites": [
     {
       "source": "/(.*)",
@@ -12,7 +12,7 @@
   "functions": {
     "api/index.mjs": {
       "maxDuration": 30,
-      "includeFiles": "{views,data,assets,public}/**,*.css,*.js"
+      "includeFiles": "{views/**,data/**,assets/**,public/**,*.css,*.js}"
     }
   }
 }
