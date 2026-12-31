@@ -8,6 +8,9 @@
     <% if (claim) { %>
       <h1>Set your password</h1>
       <p>For a new account or a forgotten password, ask an account administrator to verify your identity and give you a one-time code.</p>
+    <% } else if (typeof bootstrap !== 'undefined' && bootstrap) { %>
+      <h1>First-run officer setup</h1>
+      <p>Set a password for the initial <strong>officer</strong> account to unlock the officer workspace, or configure <code>MIDSA_OFFICER_PASSWORD</code> in environment secrets.</p>
     <% } else { %>
       <h1>Officer login</h1>
       <% if (ready) { %><p role="status">Password saved. Sign in with your new password.</p><% } %>
@@ -16,6 +19,14 @@
     </div>
     <div class="access-fields">
     <% if (error) { %><p role="alert" class="errorlist"><%= error %></p><% } %>
+    <% if (typeof bootstrap !== 'undefined' && bootstrap) { %>
+    <form method="post" action="/officers/bootstrap/">
+      <% if (nextUrl) { %><input type="hidden" name="next" value="<%= nextUrl %>"><% } %>
+      <div><label for="id_username">Username</label><input id="id_username" name="username" value="officer" readonly autocomplete="username"></div>
+      <div><label for="id_password">Choose officer password (12+ characters)</label><input id="id_password" name="password" type="password" required minlength="12" autocomplete="new-password"></div>
+      <button>Claim officer account</button>
+    </form>
+    <% } else { %>
     <form method="post">
       <% if (nextUrl) { %><input type="hidden" name="next" value="<%= nextUrl %>"><% } %>
       <div><label for="id_username">Username</label><input id="id_username" name="username" value="<%= username || '' %>" required autocomplete="username"></div>
@@ -29,6 +40,7 @@
     </form>
     <% if (claim) { %><p><a href="/officers/login/">Back to login</a></p>
     <% } else { %><p><a href="/officers/activate/">Accept an invitation or reset your password</a></p><% } %>
+    <% } %>
     </div>
   <% } %>
 </section>

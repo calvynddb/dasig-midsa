@@ -197,11 +197,14 @@ export function createStore() {
   const reviewDue = addDays(today, 180);
   const now = new Date();
 
-  // Seed officer accounts (for local/ephemeral preview of the full officer workflow)
+  // Seed officer accounts using server-side environment passwords (never hardcoded literals).
+  // When MIDSA_OFFICER_PASSWORD is unset, the one-time setup form on /officers/login/ claims the initial password.
+  const officerEnvPass = (process.env.MIDSA_OFFICER_PASSWORD || '').trim();
+  const publisherEnvPass = (process.env.MIDSA_PUBLISHER_PASSWORD || '').trim();
   const custodian = {
     id: nextIds.user++,
     username: 'officer',
-    passwordHash: hashPassword('midsa-officer-2026'),
+    passwordHash: officerEnvPass ? hashPassword(officerEnvPass) : null,
     isActive: true,
     isSuperuser: true,
     roles: [...ALL_ROLES],
@@ -212,7 +215,7 @@ export function createStore() {
   const reviewer = {
     id: nextIds.user++,
     username: 'publisher',
-    passwordHash: hashPassword('midsa-publisher-2026'),
+    passwordHash: publisherEnvPass ? hashPassword(publisherEnvPass) : null,
     isActive: true,
     isSuperuser: false,
     roles: ['news.edit', 'news.publish', 'documents.manage', 'knowledge.manage', 'support.handle'],
@@ -483,6 +486,20 @@ export function getCurrentSources() {
       const cmp = a.question.localeCompare(b.question);
       return cmp !== 0 ? cmp : a.id - b.id;
     });
+}
+
+export function needsInitialOfficerSetup() {
+  if ((process.env.MIDSA_OFFICER_PASSWORD || '').trim()) return false;
+  const officer = store.users.find((u) => u.username === 'officer' && u.isSuperuser);
+  return Boolean(officer && !officer.passwordHash);
+}
+
+export function claimInitialOfficerPassword(password) {
+  if (!needsInitialOfficerSetup()) return null;
+  const officer = store.users.find((u) => u.username === 'officer' && u.isSuperuser);
+  if (!officer || officer.passwordHash) return null;
+  officer.passwordHash = hashPassword(password);
+  return officer;
 }
 
 export function userHasRole(user, role) {

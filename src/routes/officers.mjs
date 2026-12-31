@@ -5,9 +5,11 @@ import {
   ALL_ROLES,
   PROGRAMS_MAP,
   ROLE_LABELS,
+  claimInitialOfficerPassword,
   createSession,
   getCategory,
   getNextId,
+  needsInitialOfficerSetup,
   revokeUserSessions,
   store,
   userHasRole,
@@ -15,6 +17,36 @@ import {
 
 export const officersRouter = express.Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5_000_000 } });
+
+function setOfficerSessionCookie(req, res, sid) {
+  const isHttps = req.secure || req.get('x-forwarded-proto') === 'https';
+  res.cookie('midsa_session', sid, {
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: isHttps ? 'none' : 'lax',
+    ...(isHttps ? { partitioned: true } : {}),
+  });
+}
+
+// Verify Origin matches Host on cookie-authenticated officer mutations
+officersRouter.use((req, res, next) => {
+  if (req.method !== 'POST' && req.method !== 'PUT' && req.method !== 'PATCH' && req.method !== 'DELETE') {
+    return next();
+  }
+  const origin = req.get('origin');
+  if (origin) {
+    const expectedHost = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+    try {
+      const originHost = new URL(origin).host;
+      if (expectedHost && originHost !== expectedHost) {
+        return res.status(403).send('Cross-origin form submission blocked.');
+      }
+    } catch {
+      return res.status(403).send('Invalid request origin.');
+    }
+  }
+  return next();
+});
 
 function requireOfficer(req, res, next) {
   if (!req.user) {
@@ -64,11 +96,41 @@ officersRouter.get('/officers/login/', (req, res) => {
     heading: null,
     detail: null,
     claim: false,
+    bootstrap: needsInitialOfficerSetup(),
     ready: Boolean(req.query.ready),
     error: null,
     nextUrl: String(req.query.next || ''),
     username: '',
   });
+});
+
+officersRouter.post('/officers/bootstrap/', (req, res) => {
+  if (!needsInitialOfficerSetup()) {
+    return res.redirect('/officers/login/');
+  }
+  const password = String(req.body.password ?? '');
+  const nextUrl = String(req.body.next ?? '');
+  if (password.length < 12) {
+    return res.status(400).render('officers/access', {
+      title: 'Set up officer account',
+      heading: null,
+      detail: null,
+      claim: false,
+      bootstrap: true,
+      ready: false,
+      error: 'Choose an officer password of at least 12 characters.',
+      nextUrl,
+      username: 'officer',
+    });
+  }
+  const user = claimInitialOfficerPassword(password);
+  if (!user) {
+    return res.redirect('/officers/login/');
+  }
+  const sid = createSession(user.id);
+  setOfficerSessionCookie(req, res, sid);
+  const safeNext = nextUrl.startsWith('/') && !nextUrl.startsWith('//') ? nextUrl : '/officers/';
+  return res.redirect(safeNext);
 });
 
 officersRouter.post('/officers/login/', (req, res) => {
@@ -78,17 +140,24 @@ officersRouter.post('/officers/login/', (req, res) => {
   const today = helpers.manilaToday();
 
   const user = store.users.find((u) => u.username === username);
-  if (
-    !user ||
-    !user.isActive ||
-    user.termEndsOn < today ||
-    !helpers.verifyPassword(password, user.passwordHash)
-  ) {
+  const envOverride =
+    user && user.username === 'officer' && (process.env.MIDSA_OFFICER_PASSWORD || '').trim()
+      ? (process.env.MIDSA_OFFICER_PASSWORD || '').trim()
+      : user && user.username === 'publisher' && (process.env.MIDSA_PUBLISHER_PASSWORD || '').trim()
+        ? (process.env.MIDSA_PUBLISHER_PASSWORD || '').trim()
+        : '';
+
+  const passwordMatches = envOverride
+    ? helpers.verifyPassword(password, helpers.hashPassword(envOverride))
+    : Boolean(user && helpers.verifyPassword(password, user.passwordHash));
+
+  if (!user || !user.isActive || user.termEndsOn < today || !passwordMatches) {
     return res.status(401).render('officers/access', {
       title: 'Officer login',
       heading: null,
       detail: null,
       claim: false,
+      bootstrap: needsInitialOfficerSetup(),
       ready: false,
       error: 'Invalid username, password, or expired officer term.',
       nextUrl,
@@ -97,7 +166,7 @@ officersRouter.post('/officers/login/', (req, res) => {
   }
 
   const sid = createSession(user.id);
-  res.cookie('midsa_session', sid, { httpOnly: true, sameSite: 'lax' });
+  setOfficerSessionCookie(req, res, sid);
   const safeNext = nextUrl.startsWith('/') && !nextUrl.startsWith('//') ? nextUrl : '/officers/';
   return res.redirect(safeNext);
 });
@@ -105,7 +174,13 @@ officersRouter.post('/officers/login/', (req, res) => {
 officersRouter.post('/officers/logout/', (req, res) => {
   const sid = req.cookies?.midsa_session;
   if (sid) store.sessions.delete(sid);
-  res.clearCookie('midsa_session');
+  const isHttps = req.secure || req.get('x-forwarded-proto') === 'https';
+  res.clearCookie('midsa_session', {
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: isHttps ? 'none' : 'lax',
+    ...(isHttps ? { partitioned: true } : {}),
+  });
   return res.redirect('/officers/login/');
 });
 
