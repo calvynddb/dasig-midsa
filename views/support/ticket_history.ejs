@@ -1,0 +1,9 @@
+<p><strong><%= ticket.status %></strong> · Access ends <%= helpers.formatManilaDateTime(ticket.expiresAt) %> Manila time.</p>
+<h2>History</h2>
+<% for (const event of ticket.events) { %>
+<article class="panel">
+<h3><%= event.action %></h3>
+<p class="muted"><%= helpers.formatManilaDateTime(event.createdAt) %> · <%= event.status %><% if (officer) { %> · <%= event.priority %> priority<% if (event.actorName) { %> · <%= event.actorName %><% } %><% } %></p>
+<% if (event.message) { %><%- helpers.linebreaksHtml(event.message) %><% } %>
+</article>
+<% } %>

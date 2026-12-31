@@ -1,0 +1,75 @@
+<%- include('./layout-top') %>
+<% if (!status || status === 200) { %><div class="read-progress" aria-hidden="true"><span></span></div><% } %>
+<div class="wrap page">
+  <a id="back" href="/news.html<%= suffix ? '?' + suffix + '#results' : '' %>">← <%= suffix ? 'Back to results' : 'All news' %></a>
+  <article id="article" class="article<%= story && story.source ? ' edition-article' : '' %>">
+    <% if (typeof status !== 'undefined' && status && status !== 200) { %>
+      <h1><%= title %></h1>
+      <p>Check the address or <a href="/news.html">search the news archive</a>.</p>
+    <% } else { %>
+      <h1><%- story.headline %></h1>
+      <div class="article-meta-bar">
+        <a class="topic" href="/news.html?category=<%= encodeURIComponent(story.category.slug) %>"><%= story.category.name %></a>
+        <p class="byline"><% if (story.author && !story.source) { %>By <%= story.author %> · <% } %><% if (story.source) { %>Event date · <% } %><time datetime="<%= story.publishedAt %>"><%= helpers.formatLongDate(story.publishedAt) %></time><% if (typeof readMinutes === 'number' && readMinutes > 0) { %> · <span class="read-time"><%= readMinutes %> min read</span><% } %></p>
+        <div class="reading-tools" role="group" aria-label="Reading tools" hidden>
+          <button type="button" data-font-step="-1" aria-label="Decrease text size" title="Smaller text">A−</button>
+          <button type="button" data-font-step="1" aria-label="Increase text size" title="Larger text">A+</button>
+          <span class="ask-sr" role="status" aria-live="polite" data-tool-status></span>
+        </div>
+      </div>
+      <% if (!story.source && story.excerpt && story.excerpt !== story.title && story.excerpt !== story.body) { %><p class="summary"><%= story.excerpt %></p><% } %>
+
+      <figure class="story-figure">
+        <% if (story.source) { %>
+        <a class="spread-link" href="<%= story.image %>" data-lightbox-src="<%= story.image %>" data-lightbox-alt="<%= story.alt || story.title %>">
+          <%- include('./cover', { entry: story, full: true, cardIndex: 0 }) %>
+          <span>Inspect full-size spread</span>
+        </a>
+        <% } else if (story.secondImage) { %>
+        <fieldset class="bulletin">
+          <legend>Publication panels</legend>
+          <input type="radio" name="panel" id="first-panel" checked><label for="first-panel">1 of 2</label>
+          <input type="radio" name="panel" id="second-panel"><label for="second-panel">2 of 2</label>
+          <a class="panel-one" href="<%= story.image %>" data-lightbox-src="<%= story.image %>" data-lightbox-alt="<%= story.alt || story.title %>">
+            <%- include('./cover', { entry: story, full: true, cardIndex: 0 }) %>
+            Inspect panel 1 at full size
+          </a>
+          <a class="panel-two" href="<%= story.secondImage %>" data-lightbox-src="<%= story.secondImage %>" data-lightbox-alt="<%= story.secondAlt || story.title %>">
+            <img class="cover" src="<%= story.secondImage %>" alt="<%= story.secondAlt %>">
+            Inspect panel 2 at full size
+          </a>
+        </fieldset>
+        <% } else { %>
+        <%- include('./cover', { entry: story, full: true, cardIndex: 0 }) %>
+        <% } %>
+        <% if (!story.source && story.image && (story.caption || story.credit)) { %><figcaption><%= story.caption %><% if (story.credit) { %> <span>Credit: <%= story.credit %></span><% } %></figcaption><% } %>
+      </figure>
+      <div class="prose"><%- content %></div>
+      <% if (story.source) { %>
+      <div class="edition-credit">
+        <p><%= story.author %></p>
+        <p><%= story.hashtags %></p>
+        <a href="<%= story.source %>" rel="noreferrer">Original MIDSA Bulletin report on Facebook</a>
+      </div>
+      <% } %>
+    <% } %>
+  </article>
+  <% if (stories && stories.length) { %>
+  <section id="more" aria-labelledby="related">
+    <h2 id="related">Related stories</h2>
+    <div class="news-grid"><%- include('./cards') %></div>
+  </section>
+  <% } %>
+</div>
+<dialog id="spread-lightbox" class="spread-lightbox" aria-label="Full-size publication spread">
+  <div class="lightbox-bar">
+    <span class="lightbox-title"></span>
+    <div class="lightbox-actions">
+      <button type="button" data-lightbox-zoom aria-pressed="false">100% zoom</button>
+      <a class="lightbox-open" href="#" target="_blank" rel="noreferrer">Open image ↗</a>
+      <button type="button" data-lightbox-close aria-label="Close spread viewer">Close ✕</button>
+    </div>
+  </div>
+  <div class="lightbox-stage"><img src="" alt=""></div>
+</dialog>
+<%- include('./layout-bottom') %>

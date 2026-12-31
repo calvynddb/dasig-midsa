@@ -1,0 +1,59 @@
+<%- include('./layout-top') %>
+<h1>Knowledge review</h1>
+<p>Check the issuing office, version and passage against the public original. Keep personal details, case histories and restricted material out of every draft.</p>
+<details class="panel"<%- error || previous ? ' open' : '' %>>
+  <summary><%= previous ? `Replace entry #${previous.id}` : 'Add a question' %></summary>
+  <p>Another officer must review your draft. Approval of a replacement retires the previous entry immediately.</p>
+  <% if (error) { %><p role="alert" class="errorlist"><%= error %></p><% } %>
+  <form method="post">
+    <div><label for="id_question">Question</label><input id="id_question" name="question" value="<%= values.question || '' %>" required maxlength="200"></div>
+    <div><label for="id_passage">Reviewed answer passage</label><textarea id="id_passage" name="passage" rows="3" required maxlength="1000"><%= values.passage || '' %></textarea></div>
+    <div><label for="id_title">Source title</label><input id="id_title" name="title" value="<%= values.title || '' %>" required maxlength="160"></div>
+    <div><label for="id_authority">Issuing office / authority</label><input id="id_authority" name="authority" value="<%= values.authority || '' %>" required maxlength="100"></div>
+    <div><label for="id_version">Source version</label><input id="id_version" name="version" value="<%= values.version || 'v1' %>" required maxlength="60"></div>
+    <div><label for="id_section">Section</label><input id="id_section" name="section" value="<%= values.section || 'General' %>" required maxlength="100"></div>
+    <div><label for="id_url">Official HTTPS URL</label><input id="id_url" name="url" type="url" value="<%= values.url || '' %>" required></div>
+    <div><label for="id_effective">Effective date</label><input id="id_effective" name="effective_on" type="date" value="<%= values.effectiveOn || today %>" required></div>
+    <div><label for="id_expires">Expires on</label><input id="id_expires" name="expires_on" type="date" value="<%= values.expiresOn || defaultExpiry %>" required></div>
+    <div><label><input type="checkbox" name="public" value="1"<%- values.public !== false ? ' checked' : '' %>> Publicly visible after approval</label></div>
+    <div class="actions"><button>Save draft</button><a href="/officers/help/knowledge/">Cancel</a></div>
+  </form>
+</details>
+<% if (entries.length) { %>
+<% for (const item of entries) { %>
+<article>
+  <h2>#<%= item.id %> <%= item.question %></h2>
+  <p><strong><%= item.status.charAt(0).toUpperCase() + item.status.slice(1) %></strong>
+    <% if (!item.public) { %> &middot; Restricted<% } %>
+    <% if (item.expiresOn <= today) { %> &middot; Expired<% } else if (item.effectiveOn > today) { %> &middot; Pending effective date<% } %>
+    <% if (item.replacesId) { %> &middot; Replacement for #<%= item.replacesId %><% } %>
+  </p>
+  <p class="passage"><%= item.passage %></p>
+  <p><%= item.title %> &middot; <%= item.authority %> &middot; <%= item.version %> &middot; <%= item.section %></p>
+  <p><%= item.url %></p>
+  <p>Effective <%= item.effectiveOn %> &middot; Expires <%= item.expiresOn %></p>
+  <p class="muted">Steward <%= item.stewardName %>
+    <% if (item.reviewerId) { %> &middot; Approved by <%= item.reviewerName %> on <%= helpers.formatManilaDateTime(item.approvedAt) %><% } %>
+    <% if (item.withdrawnById) { %> &middot; Withdrawn by <%= item.withdrawnByName %> on <%= helpers.formatManilaDateTime(item.withdrawnAt) %><% } %>
+  </p>
+  <div class="actions">
+    <% if (item.status === 'draft' && item.public && item.expiresOn > today) { %>
+      <% if (item.stewardId === user.id) { %>
+        <p>Waiting for another reviewer</p>
+      <% } else { %>
+        <form method="post" action="/officers/help/knowledge/<%= item.id %>/approve/">
+          <button>Approve entry #<%= item.id %></button>
+        </form>
+      <% } %>
+    <% } %>
+    <% if (item.status === 'approved') { %><a href="/officers/help/knowledge/<%= item.id %>/replace/">Prepare replacement</a><% } %>
+    <% if (item.status === 'draft' || item.status === 'approved') { %>
+      <form method="post" action="/officers/help/knowledge/<%= item.id %>/withdraw/">
+        <button class="secondary">Withdraw entry #<%= item.id %></button>
+      </form>
+    <% } %>
+  </div>
+</article>
+<% } %>
+<% } else { %><p>No questions have been submitted for review.</p><% } %>
+<%- include('./layout-bottom') %>

@@ -1,0 +1,53 @@
+<%- include('./layout-top') %>
+<div class="archive-head">
+  <div class="wrap">
+    <h1>News <span>archive</span></h1>
+    <% if (Object.keys(categories).length) { %>
+    <form role="search" action="/news.html#results">
+      <label>Search news<input id="q" name="q" type="search" value="<%= state.q || '' %>" maxlength="300" placeholder="Title or summary"></label>
+      <details<%- filterCount ? ' open' : '' %>>
+        <summary>Filters<%= filterCount ? ` (${filterCount})` : '' %></summary>
+        <div class="news-filters">
+          <label>Category<select name="category">
+            <option value="">All categories</option>
+            <% for (const [key, name] of Object.entries(categories)) { %>
+            <option value="<%= key %>"<%- state.category === key ? ' selected' : '' %>><%= name %></option>
+            <% } %>
+          </select></label>
+          <label>Year<select name="year">
+            <option value="">All years</option>
+            <% for (const year of years) { %>
+            <option<%- state.year === year ? ' selected' : '' %>><%= year %></option>
+            <% } %>
+          </select></label>
+        </div>
+      </details>
+      <button class="button">Search</button>
+    </form>
+    <% } %>
+  </div>
+</div>
+<div id="results" class="wrap" tabindex="-1">
+  <% if (!Object.keys(categories).length) { %>
+    <p>No news has been posted yet. You can still <a href="/resources/">browse resources</a> or <a href="/help/">visit the Help Desk</a>.</p>
+  <% } else { %>
+    <% for (const notice of notices) { %><p><%= notice %></p><% } %>
+    <div class="heading">
+      <p role="status" id="count"><%= page.totalCount %> stor<%= page.totalCount === 1 ? 'y' : 'ies' %><%= state.q ? ` for “${state.q}”` : '' %><%= activeCategory ? ` · ${activeCategory}` : '' %><%= state.year ? ` · ${state.year}` : '' %></p>
+      <% if (Object.keys(state).length || notices.length) { %><a id="clear" href="/news.html">Clear filters</a><% } %>
+    </div>
+    <% if (stories.length) { %>
+      <div id="grid" class="news-grid"><%- include('./cards') %></div>
+    <% } else { %>
+      <p>No stories match your filters. Try another search or choose a different year.</p>
+    <% } %>
+    <% if (page.hasOtherPages) { %>
+    <nav class="pages" aria-label="News pages">
+      <% if (page.hasPrevious) { %><a rel="prev" href="/news.html?<%= query ? query + '&' : '' %>page=<%= page.previousPageNumber %>#results">← Previous</a><% } %>
+      <span>Page <%= page.number %> of <%= page.numPages %></span>
+      <% if (page.hasNext) { %><a rel="next" href="/news.html?<%= query ? query + '&' : '' %>page=<%= page.nextPageNumber %>#results">Next →</a><% } %>
+    </nav>
+    <% } %>
+  <% } %>
+</div>
+<%- include('./layout-bottom') %>

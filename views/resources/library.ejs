@@ -1,0 +1,54 @@
+<%- include('../workspace/layout-top') %>
+<div class="public-library">
+<header>
+  <h1>Resources</h1>
+  <p>Find current forms and guides by topic or issuing office.</p>
+</header>
+<% if (!categories.length) { %>
+<p role="status" class="library-status">No current forms or guides are posted.</p>
+<div class="actions"><a class="button" href="/help/">Visit the Help Desk<span aria-hidden="true">&#8594;</span></a></div>
+<% } else { %>
+<form class="filters library-filters" method="get" role="search" aria-label="Resources">
+  <label>Search resources <input type="search" name="q" value="<%= q %>" maxlength="150" placeholder="Title, topic or office"></label>
+  <label>Category
+    <select name="category">
+      <option value="">All categories</option>
+      <% if (category && !categories.includes(category)) { %><option selected value="<%= category %>"><%= category %> (unavailable)</option><% } %>
+      <% for (const name of categories) { %><option<%- name === category ? ' selected' : '' %>><%= name %></option><% } %>
+    </select>
+  </label>
+  <button type="submit">Search</button>
+  <% if (q || category) { %><a href="/resources/">Clear filters</a><% } %>
+</form>
+<% if (page.items.length) { %>
+<p class="result-count" role="status"><%= page.totalCount %> resource<%= page.totalCount === 1 ? '' : 's' %></p>
+<div class="library-list">
+<% for (const v of page.items) { %>
+<article>
+  <p class="library-category"><%= v.category %></p>
+  <div>
+  <h2><a href="/resources/<%= encodeURIComponent(v.resource.slug) %>/"><%= v.title %></a></h2>
+  <p><%= helpers.truncateWords(v.summary, 36) %></p>
+  </div>
+  <p class="library-meta">
+    <span><%= v.issuer %></span>
+    <span>Version <%= v.number %></span>
+    <span>Effective <time datetime="<%= v.effective %>"><%= helpers.formatDayMonthYear(v.effective) %></time></span>
+    <% if (v.size) { %><span class="file-kind"><%= v.fileFormat %>, <%= helpers.formatFileSize(v.size) %></span><% } else { %><span class="file-kind">Official link</span><% } %>
+  </p>
+</article>
+<% } %>
+</div>
+<% if (page.hasOtherPages) { %>
+<nav class="actions" aria-label="Pages">
+  <% if (page.hasPrevious) { %><a href="?q=<%= encodeURIComponent(q) %>&amp;category=<%= encodeURIComponent(category) %>&amp;page=<%= page.previousPageNumber %>">Previous</a><% } %>
+  <span>Page <%= page.number %> of <%= page.numPages %></span>
+  <% if (page.hasNext) { %><a href="?q=<%= encodeURIComponent(q) %>&amp;category=<%= encodeURIComponent(category) %>&amp;page=<%= page.nextPageNumber %>">Next</a><% } %>
+</nav>
+<% } %>
+<% } else { %>
+<p role="status" class="library-status">No resources match these filters. Try a shorter search or select all categories.</p>
+<% } %>
+<% } %>
+</div>
+<%- include('../workspace/layout-bottom') %>

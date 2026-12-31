@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="only light">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title><%= title %> · MIDSA Officers</title>
+  <link rel="icon" href="/assets/logo.png">
+  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/editor.css">
+  <link rel="stylesheet" href="/officers.css">
+  <% if (user) { %><script defer src="/workspace.js"></script><% } else { %><script defer blocking="render" src="/site.js"></script><% } %>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <% if (user) { %><%- include('../partials/officers-mast') %><% } else { %><%- include('../partials/mast') %><% } %>
+  <main class="wrap" id="main" tabindex="-1">
+    <% if (typeof flash !== 'undefined' && flash) { %><p role="status"><%= flash %></p><% } %>

@@ -2,7 +2,10 @@
   "name": "midsa",
   "private": true,
   "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
     "build": "node tools/build.cjs",
+    "lint": "node tools/build.cjs",
     "fonts": "node tools/fonts.cjs",
     "test": "node tools/check.cjs"
   },
@@ -11,5 +14,14 @@
     "@fontsource-variable/montserrat": "5.3.1",
     "playwright": "1.66.1",
     "sharp": "0.35.6"
+  },
+  "dependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "cookie-parser": "^1.4.7",
+    "ejs": "^7.0.2",
+    "eslint": "^10.17.0",
+    "express": "^5.3.0",
+    "firebase": "^13.5.1",
+    "multer": "^2.5.0"
   }
 }

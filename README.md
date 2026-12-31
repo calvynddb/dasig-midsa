@@ -1,6 +1,6 @@
 # MIDSA
 
-This Django portal brings together news, a document library, reviewed answers, private support requests and officer accounts. See the [engineering verification matrix](docs/RELEASE-13.md), [architecture](docs/ARCHITECTURE.md), [current MIDSA design language](docs/MIDSA-BRAND-GUIDE.md) and [historical design review](docs/MIDSA-DESIGN-REVIEW.md). Publication requires separate approval.
+This Django portal brings together news, a document library, reviewed answers, private support requests and officer accounts. See the [engineering verification matrix](docs/RELEASE-13.md), [architecture](docs/ARCHITECTURE.md) and [design review](docs/MIDSA-DESIGN-REVIEW.md). Publication requires separate approval.
 
 For a disposable seeded SQLite preview see [local preview](docs/VERCEL.md#local-preview). For hosted environments see [Vercel configuration and private storage](docs/VERCEL.md). The SQLite and filesystem instructions below apply to local installations.
 

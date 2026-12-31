@@ -1,0 +1,80 @@
+<%- include('../workspace/layout-top') %>
+<a class="document-back" href="/officers/documents/">All documents</a>
+<h1><%= latest ? latest.title : 'New document' %></h1>
+<% if (doc) { %><p>Permanent address · /resources/<%= doc.slug %>/</p><% } %>
+<% if (doc && !error) { %>
+<h2>Version history</h2>
+<div class="stack">
+<% for (const v of versions) { %>
+<article class="panel">
+  <span class="badge"><%= v.audience === 'public' ? 'Public' : 'Document managers only' %></span>
+  <h3>Version <%= v.number %> · <%= v.title %></h3>
+  <p class="meta"><%= v.createdByName %> · <%= helpers.formatManilaDateTime(v.createdAt) %> · <%= v.category %></p>
+  <p>Effective <%= v.effective %> · Review due <%= v.reviewDue %><% if (v.expires) { %> · Expires <%= v.expires %><% } %></p>
+  <%- helpers.linebreaksHtml(v.summary) %>
+  <p><%= v.issuer %> · <a href="<%= v.sourceUrl %>" rel="noreferrer"><%= v.sourceUrl %><span aria-hidden="true">&nbsp;↗</span></a></p>
+  <% if (v.size) { %><p><a href="/officers/documents/download/<%= v.id %>/">Download <%= v.fileFormat %> for review (<%= helpers.formatFileSize(v.size) %>)</a></p><% } %>
+  <% if (v.approvedAt) { %><p>Approved by <%= v.approvedByName %> on <%= helpers.formatManilaDateTime(v.approvedAt) %></p><% } %>
+  <% if (doc.currentVersionId === v.id) { %>
+  <form method="post" action="/officers/documents/<%= v.id %>/archive/">
+    <input type="hidden" name="generation" value="<%= doc.generation %>">
+    <button class="secondary">Archive current version</button>
+  </form>
+  <% } else if (v.id === latest.id && !v.approvedAt) { %>
+    <% if (v.createdById === user.id) { %><p>A different document manager must approve this version.</p>
+    <% } else if (v.effective > today) { %><p>Ready for approval on <%= v.effective %>.</p>
+    <% } else if (v.reviewDue <= today || (v.expires && v.expires <= today)) { %>
+      <p>Out of date. Submit a replacement.</p>
+    <% } else { %>
+    <form method="post" action="/officers/documents/<%= v.id %>/approve/">
+      <input type="hidden" name="generation" value="<%= doc.generation %>">
+      <p>Verify the source, file and audience. Approval immediately replaces the current version.</p>
+      <button><%= v.audience === 'public' ? 'Approve for public access' : 'Approve for document managers only' %></button>
+    </form>
+    <% } %>
+  <% } else { %><p>Archived</p><% } %>
+</article>
+<% } %>
+</div>
+<% if (events && events.length) { %>
+<details><summary>Recent activity</summary>
+<% for (const e of events) { %><p><%= helpers.formatManilaDateTime(e.createdAt) %> · <%= e.actorName %> · <%= e.action %> · v<%= e.versionNumber %></p><% } %>
+</details>
+<% } %>
+<% } %>
+<form data-warn class="panel stack document-form" method="post" enctype="multipart/form-data">
+  <h2><%= doc ? 'Submit a replacement' : 'Document details' %></h2>
+  <p>Use approved material only. Keep personal details and private links out of public versions.</p>
+  <% if (error) { %><p role="alert" tabindex="-1"><%= error %></p><% } %>
+  <input type="hidden" name="generation" value="<%= doc ? doc.generation : 0 %>">
+  <fieldset>
+    <legend>Identity and source</legend>
+    <% if (!doc) { %>
+    <div><label for="id_slug">Address slug</label><input id="id_slug" name="slug" value="<%= values.slug || '' %>" required maxlength="80" placeholder="e.g. dost-handbook"></div>
+    <% } %>
+    <div><label for="id_title">Title</label><input id="id_title" name="title" value="<%= values.title || '' %>" required maxlength="160"></div>
+    <div><label for="id_category">Category</label><input id="id_category" name="category" value="<%= values.category || '' %>" required maxlength="60" placeholder="Scholarships, Forms, Guides"></div>
+    <div><label for="id_issuer">Issuing office</label><input id="id_issuer" name="issuer" value="<%= values.issuer || '' %>" required maxlength="100"></div>
+    <div><label for="id_source_url">Official source URL (HTTPS)</label><input id="id_source_url" name="source_url" type="url" value="<%= values.sourceUrl || '' %>" required></div>
+    <div><label for="id_summary">Summary</label><textarea id="id_summary" name="summary" rows="4" required><%= values.summary || '' %></textarea></div>
+  </fieldset>
+  <fieldset class="document-dates">
+    <legend>Audience and review dates</legend>
+    <div><label for="id_audience">Audience</label>
+      <select id="id_audience" name="audience">
+        <option value="public"<%- (values.audience || 'public') === 'public' ? ' selected' : '' %>>Public</option>
+        <option value="restricted"<%- values.audience === 'restricted' ? ' selected' : '' %>>Document managers only</option>
+      </select>
+    </div>
+    <div><label for="id_effective">Effective date</label><input id="id_effective" name="effective" type="date" value="<%= values.effective || today %>" required></div>
+    <div><label for="id_review_due">Review due date</label><input id="id_review_due" name="review_due" type="date" value="<%= values.reviewDue || defaultReviewDue %>" required></div>
+    <div><label for="id_expires">Expires (optional)</label><input id="id_expires" name="expires" type="date" value="<%= values.expires || '' %>"></div>
+  </fieldset>
+  <fieldset>
+    <legend>Attachment</legend>
+    <div><label for="id_upload">Optional PDF or document file</label><input id="id_upload" name="upload" type="file"></div>
+  </fieldset>
+  <p id="review-visibility">Another document manager must approve this version before it takes effect.</p>
+  <button class="document-submit" aria-describedby="review-visibility">Submit for review</button>
+</form>
+<%- include('../workspace/layout-bottom') %>

@@ -304,23 +304,43 @@ trackCurrent(nav);
 trackCurrent(document.querySelector('.desk-links'));
 const chart = document.querySelector('.cohort-chart');
 if (chart) {
+  const dotsWrap = chart.querySelector('.dots');
   const groups = [...chart.querySelectorAll('.dots span')];
-  const keys = [...chart.querySelectorAll('button')];
+  const barSegments = [...chart.querySelectorAll('.cohort-bar span')];
+  const keys = [...chart.querySelectorAll('ul button')];
+  const shareReadout = chart.querySelector('.cohort-share');
+  const modeBtn = chart.querySelector('.dot-mode-btn');
+  const chartTotal = Number(chart.dataset.total) || keys.reduce((acc, k) => acc + Number(k.dataset.count || 0), 0);
   let selected = null;
+  let spiralActive = false;
+
   function show(active) {
     groups.forEach((group, i) => {
       group.classList.toggle('raised', active === keys[i]);
       group.classList.toggle('muted', !!active && active !== keys[i]);
+      barSegments[i]?.classList.toggle('raised', active === keys[i]);
+      barSegments[i]?.classList.toggle('muted', !!active && active !== keys[i]);
       keys[i].classList.toggle('active', active === keys[i]);
       keys[i].setAttribute('aria-pressed', String(selected === keys[i]));
     });
+    if (shareReadout) {
+      if (active) {
+        const count = Number(active.dataset.count || 0);
+        const pct = chartTotal ? ((count / chartTotal) * 100).toFixed(1) : '0.0';
+        shareReadout.textContent = `${active.dataset.label} · ${pct}%`;
+      } else {
+        shareReadout.textContent = `${chartTotal} total`;
+      }
+    }
   }
+
   keys.forEach((key, i) => {
     function toggle() {
       selected = selected === key ? null : key;
       show(selected);
     }
-    for (const target of [key, groups[i]]) {
+    const targets = [key, groups[i], barSegments[i]].filter(Boolean);
+    for (const target of targets) {
       target.addEventListener('pointerenter', event => {
         if (event.pointerType !== 'touch') show(key);
       });
@@ -330,6 +350,48 @@ if (chart) {
     key.addEventListener('focus', () => show(key));
     key.addEventListener('blur', () => show(selected));
   });
+
+  if (modeBtn && dotsWrap) {
+    modeBtn.hidden = false;
+    const allDots = [...dotsWrap.querySelectorAll('i')];
+    const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+    function layoutSpiral() {
+      if (!spiralActive) return;
+      const rect = dotsWrap.getBoundingClientRect();
+      const maxR = Math.max(85, Math.min(rect.width * 0.44, rect.height * 0.45));
+      const scale = maxR / Math.sqrt(allDots.length);
+      allDots.forEach((dot, i) => {
+        const r = scale * Math.sqrt(i + 0.5);
+        const theta = i * GOLDEN_ANGLE;
+        const x = (r * Math.cos(theta)).toFixed(1);
+        const y = (r * Math.sin(theta)).toFixed(1);
+        dot.style.opacity = '1';
+        dot.style.transform = `translate3d(${x}px,${y}px,0)`;
+      });
+    }
+
+    function setSpiral(on) {
+      spiralActive = on;
+      dotsWrap.classList.remove('forming');
+      dotsWrap.classList.toggle('phyllotaxis', on);
+      modeBtn.setAttribute('aria-pressed', String(on));
+      modeBtn.textContent = on ? 'Grid view' : 'Spiral view';
+      if (on) {
+        layoutSpiral();
+      } else {
+        allDots.forEach(dot => {
+          dot.style.transform = '';
+          dot.style.opacity = '1';
+        });
+      }
+    }
+
+    modeBtn.addEventListener('click', () => setSpiral(!spiralActive));
+    window.addEventListener('resize', () => {
+      if (spiralActive) layoutSpiral();
+    });
+  }
 }
 
 function setupPrograms(rail) {
@@ -526,3 +588,362 @@ function setupPrograms(rail) {
 }
 const programs = document.querySelector('.program-grid');
 if (programs) setupPrograms(programs);
+
+// Hero interactive architectural blueprint vector field
+(function setupHeroField() {
+  const hero = document.querySelector('.hero');
+  const canvas = hero?.querySelector('.hero-field');
+  if (!hero || !canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  let width = 0, height = 0, dpr = 1;
+  let visible = true;
+  let raf = 0;
+  const pointer = { x: -9999, y: -9999, active: false };
+
+  function resize() {
+    const rect = hero.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = Math.max(1, Math.floor(rect.width));
+    height = Math.max(1, Math.floor(rect.height));
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw(0);
+  }
+
+  function draw(now) {
+    raf = 0;
+    ctx.clearRect(0, 0, width, height);
+    const step = width < 640 ? 44 : 52;
+    const cols = Math.ceil(width / step) + 1;
+    const rows = Math.ceil(height / step) + 1;
+    const offsetX = (width - (cols - 1) * step) / 2;
+    const offsetY = (height - (rows - 1) * step) / 2;
+    const t = reduced.matches ? 0 : now * 0.00045;
+
+    ctx.lineWidth = 1;
+    for (let r = 0; r < rows; r++) {
+      const y = offsetY + r * step;
+      for (let c = 0; c < cols; c++) {
+        const x = offsetX + c * step;
+        const dx = pointer.x - x;
+        const dy = pointer.y - y;
+        const dist = pointer.active ? Math.hypot(dx, dy) : 9999;
+        const influence = Math.max(0, 1 - dist / 220);
+
+        const baseAngle = Math.sin(c * 0.35 + t) * 0.35 + Math.cos(r * 0.4 - t * 0.8) * 0.25;
+        const angle = influence > 0 ? Math.atan2(dy, dx) * influence + baseAngle * (1 - influence) : baseAngle;
+        const len = 5 + influence * 7;
+
+        const alpha = 0.16 + influence * 0.48;
+        ctx.strokeStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        const cx = Math.cos(angle) * len * 0.5;
+        const cy = Math.sin(angle) * len * 0.5;
+        ctx.moveTo(x - cx, y - cy);
+        ctx.lineTo(x + cx, y + cy);
+        ctx.stroke();
+      }
+    }
+    if (visible && !reduced.matches && !document.hidden) {
+      raf = requestAnimationFrame(draw);
+    }
+  }
+
+  hero.addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch') return;
+    const rect = hero.getBoundingClientRect();
+    pointer.x = event.clientX - rect.left;
+    pointer.y = event.clientY - rect.top;
+    pointer.active = true;
+    if (reduced.matches) draw(0);
+  });
+  hero.addEventListener('pointerleave', () => {
+    pointer.active = false;
+    if (reduced.matches) draw(0);
+  });
+
+  new ResizeObserver(resize).observe(hero);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible && !raf && !reduced.matches) raf = requestAnimationFrame(draw);
+    else if (!visible && raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  }).observe(hero);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && visible && !raf && !reduced.matches) raf = requestAnimationFrame(draw);
+  });
+  resize();
+})();
+
+// Hero interactive emblem ink stamp + Patriot Scholar motto cycler
+(function setupHeroEmblem() {
+  const btn = document.querySelector('.emblem-btn');
+  const motto = document.querySelector('.hero-motto');
+  if (!btn || !motto) return;
+  const mottos = [
+    'Lagi’t lagi, para sa agham, teknolohiya, at bayan.',
+    'Patriot Scholars of Mindanao State University – Iligan Institute of Technology.',
+    '797 S&T scholars across six colleges in Iligan City.',
+    'Academic excellence, social responsibility, and servant leadership.'
+  ];
+  let idx = 0;
+  btn.addEventListener('click', () => {
+    idx = (idx + 1) % mottos.length;
+    motto.textContent = mottos[idx];
+    btn.classList.remove('stamped');
+    void btn.offsetWidth;
+    btn.classList.add('stamped');
+  });
+})();
+
+// Live Philippine Standard Time clock in hero coordinate strip
+(function setupManilaClock() {
+  const el = document.getElementById('manila-clock');
+  if (!el) return;
+  const fmt = new Intl.DateTimeFormat('en-PH', {
+    timeZone: 'Asia/Manila',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true
+  });
+  function updateClock() {
+    const now = new Date();
+    el.textContent = `${fmt.format(now)} PHT`;
+    el.setAttribute('datetime', now.toISOString());
+  }
+  updateClock();
+  setInterval(updateClock, 15000);
+})();
+
+// Article reading progress bar, text-size controls, copy link, and spread lightbox
+(function setupReadingStudio() {
+  const article = document.getElementById('article');
+  const bar = document.querySelector('.read-progress span');
+  if (article && bar) {
+    let ticking = false;
+    function syncProgress() {
+      ticking = false;
+      const rect = article.getBoundingClientRect();
+      const total = Math.max(1, article.offsetHeight - window.innerHeight * 0.65);
+      const passed = Math.max(0, -rect.top + window.innerHeight * 0.15);
+      const ratio = Math.min(1, Math.max(0, passed / total));
+      bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    }
+    window.addEventListener('scroll', () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(syncProgress);
+      }
+    }, { passive: true });
+    window.addEventListener('resize', syncProgress);
+    syncProgress();
+  }
+
+  const tools = document.querySelector('.reading-tools');
+  const prose = article?.querySelector('.prose');
+  if (tools && prose) {
+    tools.hidden = false;
+    const status = tools.querySelector('[data-tool-status]');
+    const sizes = [0.98, 1.05, 1.125, 1.24, 1.36];
+    let sizeIdx = 2;
+    try {
+      const saved = Number(localStorage.getItem('midsa_prose_size_idx'));
+      if (Number.isInteger(saved) && saved >= 0 && saved < sizes.length) sizeIdx = saved;
+    } catch {}
+    function applySize(announce) {
+      prose.style.setProperty('--prose-size', sizes[sizeIdx] + 'rem');
+      try { localStorage.setItem('midsa_prose_size_idx', String(sizeIdx)); } catch {}
+      if (announce && status) status.textContent = `Text size set to ${Math.round(sizes[sizeIdx] * 100)} percent.`;
+    }
+    applySize(false);
+
+    tools.querySelectorAll('[data-font-step]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const next = Math.min(sizes.length - 1, Math.max(0, sizeIdx + Number(btn.dataset.fontStep)));
+        if (next !== sizeIdx) {
+          sizeIdx = next;
+          applySize(true);
+        }
+      });
+    });
+  }
+
+  const dialog = document.getElementById('spread-lightbox');
+  if (dialog && typeof dialog.showModal === 'function') {
+    const img = dialog.querySelector('.lightbox-stage img');
+    const titleEl = dialog.querySelector('.lightbox-title');
+    const openLink = dialog.querySelector('.lightbox-open');
+    const zoomBtn = dialog.querySelector('[data-lightbox-zoom]');
+    const closeBtn = dialog.querySelector('[data-lightbox-close]');
+
+    function setZoom(on) {
+      dialog.classList.toggle('zoomed', on);
+      zoomBtn?.setAttribute('aria-pressed', String(on));
+      if (zoomBtn) zoomBtn.textContent = on ? 'Fit screen' : '100% zoom';
+    }
+
+    document.querySelectorAll('[data-lightbox-src]').forEach(link => {
+      link.addEventListener('click', event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        const src = link.dataset.lightboxSrc;
+        const alt = link.dataset.lightboxAlt || 'Publication spread';
+        if (img) {
+          img.src = src;
+          img.alt = alt;
+        }
+        if (titleEl) titleEl.textContent = alt;
+        if (openLink) openLink.href = src;
+        setZoom(false);
+        dialog.showModal();
+      });
+    });
+
+    zoomBtn?.addEventListener('click', () => setZoom(!dialog.classList.contains('zoomed')));
+    closeBtn?.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) dialog.close();
+    });
+  }
+})();
+
+// Ctrl+K / Cmd+K Quick Jump command palette
+(function setupQuickJump() {
+  const dialog = document.getElementById('quick-jump');
+  const triggers = [...document.querySelectorAll('[data-quick-jump]')];
+  if (!dialog || typeof dialog.showModal !== 'function') return;
+
+  const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+  triggers.forEach(btn => {
+    btn.hidden = false;
+    const kbd = btn.querySelector('[data-jump-key]');
+    if (kbd) kbd.textContent = isMac ? '⌘K' : 'Ctrl K';
+    btn.addEventListener('click', openJump);
+  });
+
+  const input = dialog.querySelector('#jump-input');
+  const list = dialog.querySelector('.jump-list');
+  const closeBtn = dialog.querySelector('[data-jump-close]');
+  let items = null;
+  let activeIdx = 0;
+
+  async function ensureItems() {
+    if (items) return items;
+    try {
+      const res = await fetch('/api/jump', { headers: { Accept: 'application/json' } });
+      if (res.ok) {
+        const data = await res.json();
+        items = Array.isArray(data.items) ? data.items : [];
+        return items;
+      }
+    } catch {}
+    items = [];
+    return items;
+  }
+
+  function renderList(query) {
+    if (!list) return;
+    const needle = String(query || '').trim().toLowerCase();
+    const filtered = (items || []).filter(item => {
+      if (!needle) return true;
+      const hay = `${item.title} ${item.meta} ${item.group}`.toLowerCase();
+      return needle.split(/\s+/).every(tok => hay.includes(tok));
+    });
+
+    list.textContent = '';
+    if (!filtered.length) {
+      const li = document.createElement('li');
+      li.className = 'jump-empty';
+      li.textContent = 'No matching MIDSA pages, stories, or programs.';
+      list.append(li);
+      return;
+    }
+
+    const groups = new Map();
+    for (const item of filtered.slice(0, 18)) {
+      if (!groups.has(item.group)) groups.set(item.group, []);
+      groups.get(item.group).push(item);
+    }
+
+    let flatIndex = 0;
+    for (const [groupName, groupItems] of groups) {
+      const head = document.createElement('li');
+      head.className = 'jump-group';
+      head.textContent = groupName;
+      list.append(head);
+
+      for (const item of groupItems) {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = item.url;
+        a.dataset.jumpIdx = String(flatIndex++);
+        const titleSpan = document.createElement('span');
+        titleSpan.textContent = item.title;
+        const metaSmall = document.createElement('small');
+        metaSmall.textContent = item.meta;
+        a.append(titleSpan, metaSmall);
+        li.append(a);
+        list.append(li);
+      }
+    }
+    activeIdx = 0;
+    syncActive();
+  }
+
+  function syncActive() {
+    const links = [...list.querySelectorAll('a')];
+    if (!links.length) return;
+    activeIdx = ((activeIdx % links.length) + links.length) % links.length;
+    links.forEach((a, i) => {
+      a.classList.toggle('active', i === activeIdx);
+      if (i === activeIdx) a.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  async function openJump() {
+    if (dialog.open) return;
+    dialog.showModal();
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+    await ensureItems();
+    renderList('');
+  }
+
+  input?.addEventListener('input', () => renderList(input.value));
+  input?.addEventListener('keydown', event => {
+    const links = [...list.querySelectorAll('a')];
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      activeIdx++;
+      syncActive();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      activeIdx--;
+      syncActive();
+    } else if (event.key === 'Enter' && links[activeIdx]) {
+      event.preventDefault();
+      links[activeIdx].click();
+    }
+  });
+
+  closeBtn?.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
+
+  document.addEventListener('keydown', event => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      if (dialog.open) dialog.close();
+      else openJump();
+    }
+  });
+})();
+

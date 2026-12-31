@@ -1,0 +1,29 @@
+<%- include('./layout-top') %>
+<a href="/officers/help/">All help requests</a>
+<h1>Request <%= ticket.id %></h1>
+<% if (ticket.contact) { %><p>Optional contact (unverified) · <%= ticket.contact %></p><% } %>
+<%- include('./ticket_history', { officer: true }) %>
+<% if (ticket.status !== 'Resolved') { %>
+<form method="post" autocomplete="off">
+<input type="hidden" name="revision" value="<%= ticket.revision %>">
+<p><label for="id_reply">Officer reply</label><textarea id="id_reply" name="message" rows="4" maxlength="2000" required></textarea></p>
+<button name="action" value="reply">Send reply and wait for requester</button>
+</form>
+<form method="post">
+<input type="hidden" name="revision" value="<%= ticket.revision %>">
+<label for="priority">Priority</label>
+<select id="priority" name="priority">
+<option<%- ticket.priority === 'Normal' ? ' selected' : '' %>>Normal</option>
+<option<%- ticket.priority === 'High' ? ' selected' : '' %>>High</option>
+</select>
+<button name="action" value="priority">Update priority</button>
+</form>
+<form method="post">
+<input type="hidden" name="revision" value="<%= ticket.revision %>">
+<div class="actions">
+<button name="action" value="close">Resolve and close request</button>
+<button class="secondary" name="action" value="release">Return to queue for reassignment</button>
+</div>
+</form>
+<% } %>
+<%- include('./layout-bottom') %>

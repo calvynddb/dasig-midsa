@@ -1,0 +1,37 @@
+<%- include('../workspace/layout-top') %>
+<div class="actions document-actions">
+  <h1>Documents</h1>
+  <a class="button" href="/officers/documents/new/">New document</a>
+  <a href="/resources/">Public library</a>
+</div>
+<form class="filters document-search" method="get">
+  <label>Title, address or category <input type="search" name="q" value="<%= q %>" maxlength="150"></label>
+  <button>Search</button><% if (q) { %><a href="/officers/documents/">Clear filters</a><% } %>
+</form>
+<% if (page.items.length) { %>
+<div class="document-list">
+<% for (const item of page.items) { const v = item.latest; const c = item.current; %>
+<article class="document-row">
+  <div>
+    <h2><a href="/officers/documents/edit/<%= encodeURIComponent(item.doc.slug) %>/"><%= v.title %></a></h2>
+    <p class="document-author"><%= v.category %>&nbsp;· Submitted by <%= v.createdByName %></p>
+    <% if (!v.approvedAt) { %>
+      <p><strong>Awaiting approval</strong> for v<%= v.number %> (<%= v.audience === 'public' ? 'Public' : 'Document managers only' %>)</p>
+    <% } else if (!c) { %>
+      <p>Archived v<%= v.number %> (<%= v.audience === 'public' ? 'Public' : 'Document managers only' %>)</p>
+    <% } %>
+    <% if (c) { %>
+      <p><%= c.id !== v.id ? 'Current: ' : '' %><%= c.audience === 'public' ? 'Public' : 'Document managers only' %>&nbsp;· v<%= c.number %> approved</p>
+      <% if (c.reviewDue <= today || (c.expires && c.expires <= today)) { %>
+        <p class="document-withdrawn">Withdrawn from search. Submit an update.</p>
+      <% } %>
+    <% } %>
+  </div>
+  <% const due = c ? c.reviewDue : v.reviewDue; %>
+  <p><%= (c && c.id !== v.id) ? 'Current review due' : (!c && v.approvedAt) ? 'Review date' : 'Review due' %>
+    <time datetime="<%= due %>"><%= helpers.formatDayMonthYear(due) %></time></p>
+</article>
+<% } %>
+</div>
+<% } else { %><p>No documents found.</p><% } %>
+<%- include('../workspace/layout-bottom') %>

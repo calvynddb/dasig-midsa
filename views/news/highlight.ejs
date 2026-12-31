@@ -1,0 +1,41 @@
+<%- include('../workspace/layout-top') %>
+<a href="/officers/news/highlights/">Program highlights</a>
+<h1><%= latest ? latest.title : 'New highlight' %></h1>
+<% if (notice) { %><p role="alert"><%= notice %></p><% } %>
+<% if (latest) { %>
+<article class="panel reading">
+  <p>Version <%= latest.number %> · <%= latest.state %> · <%= latest.actorName %></p>
+  <p><%= live ? `On Home now · Version ${live.number} · ${live.title}` : 'Off Home' %></p>
+  <p><%= latest.description %></p>
+  <p><%= destinationLabel %> · Order <%= latest.position ?? 'unset' %></p>
+</article>
+<form method="post" class="actions">
+  <input type="hidden" name="version" value="<%= latest.number %>">
+  <% if (buttons.approve) { %><button name="action" value="approve">Approve highlight</button>
+  <% } else if (latest.state === 'review') { %><p>A different publisher must approve this submission.</p><% } %>
+  <% if (buttons.returnDraft) { %><button class="secondary" name="action" value="return_draft">Return to draft</button><% } %>
+  <% if (buttons.archive) { %><button class="secondary" name="action" value="archive">Withdraw from Home</button><% } %>
+</form>
+<% } %>
+<% if (buttons.save) { %>
+<form method="post" class="panel" data-warn>
+  <input type="hidden" name="version" value="<%= latest ? latest.number : 0 %>">
+  <p>Edits stay private until another publisher approves them. Sending for review locks editing.</p>
+  <div><label for="id_title">Title</label><input id="id_title" name="title" value="<%= values.title || '' %>" required maxlength="80"></div>
+  <div><label for="id_description">Description</label><textarea id="id_description" name="description" rows="3" required maxlength="180"><%= values.description || '' %></textarea></div>
+  <div><label for="id_target">Program destination</label>
+    <select id="id_target" name="target">
+      <option value="">No link</option>
+      <% for (const [key, label] of Object.entries(programsMap)) { %>
+      <option value="<%= key %>"<%- values.target === key ? ' selected' : '' %>><%= label %></option>
+      <% } %>
+    </select>
+  </div>
+  <div><label for="id_position">Display order (optional)</label><input id="id_position" name="position" type="number" min="1" max="99" value="<%= values.position ?? '' %>"></div>
+  <div class="actions">
+    <button name="action" value="save">Save draft</button>
+    <button name="action" value="submit" class="secondary">Send for review</button>
+  </div>
+</form>
+<% } %>
+<%- include('../workspace/layout-bottom') %>

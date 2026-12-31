@@ -1,0 +1,94 @@
+<%- include('./layout-top') %>
+<section class="ask" aria-labelledby="ask-title">
+<header class="ask-cover">
+  <h1 id="ask-title">Ask <span>Pulse</span></h1>
+  <% if (!emptyDesk) { %><small>Local matching</small><% } %>
+  <svg viewBox="0 0 360 140" fill="none" stroke="currentColor" aria-hidden="true" focusable="false">
+    <path d="M-2 30H180a31 31 0 0 1 0 62h-48l-36 27V92H-2"/>
+    <path d="M362 69H232a31 31 0 0 0 0 62h40l36 27v-27h54"/>
+    <g fill="currentColor"><circle cx="120" cy="61" r="5"/><circle cx="141" cy="61" r="5"/><circle cx="162" cy="61" r="5"/></g>
+  </svg>
+</header>
+<div class="dialogue">
+<div class="ask-intro">
+  <img src="/assets/logo.png" width="40" height="40" alt="">
+  <div class="ask-reply">
+    <% if (emptyDesk) { %>
+    <p role="status">No reviewed answers are available yet.</p>
+    <p>I can point you to <a href="/about/#programs">MIDSA programs</a>, <a href="/resources/">resources</a> or an officer.</p>
+    <% } else { %>
+    <p>Ask one question at a time. I can find reviewed FAQ answers and show you the source.</p>
+    <% } %>
+  </div>
+</div>
+<% if (prompts && prompts.length) { %>
+<form class="ask-prompts" method="post" action="/help/#answer" aria-label="Suggested questions">
+  <input type="hidden" name="action" value="ask">
+  <% for (const prompt of prompts) { %><button class="secondary" name="question" value="<%= prompt %>"><%= prompt %></button><% } %>
+</form>
+<% } %>
+<%- include('./related') %>
+<div id="answer" role="log" aria-label="Ask Pulse conversation" aria-live="polite" tabindex="0">
+<% if (action === 'ask') { %><%- include('./turn') %><% } %>
+</div>
+<p class="ask-status" role="status"></p>
+<form class="ask-compose" method="post" action="/help/#answer">
+<% if (formError) { %><ul class="errorlist" id="id_question_error"><li><%= formError %></li></ul><% } %>
+<label class="ask-sr" for="id_question">Question or keywords</label>
+<div class="ask-line">
+  <input type="text" name="question" value="<%= questionValue || '' %>" maxlength="300" autocomplete="off" placeholder="Ask a question…" aria-describedby="privacy id_question_helptext" required id="id_question">
+  <button name="action" value="ask">Send <span aria-hidden="true">↑</span></button>
+</div>
+<p id="privacy">Leave out names, IDs, grades, banking and medical details, and passwords. For records or eligibility, <a href="/help/contact/">ask an officer</a>.</p>
+<div class="ask-options">
+  <% if (!emptyDesk) { %>
+  <button name="action" value="search" formaction="/help/#faqs" class="secondary">Search FAQs</button>
+  <span id="id_question_helptext">Search up to 16 keywords.</span>
+  <% } else { %>
+  <span id="id_question_helptext">Up to 300 characters.</span>
+  <% } %>
+  <a href="/help/" class="ask-reset"<%- action !== 'ask' ? ' hidden' : '' %>>Clear chat</a>
+</div>
+</form>
+<script defer src="/help/ask.js"></script>
+</div>
+</section>
+<nav class="desk-shortcuts" aria-label="Direct scholar destinations">
+  <a href="/about/#programs">MIDSA programs <span>→</span></a>
+  <a href="/resources/">Resources library <span>→</span></a>
+  <a href="https://helpdesk.sei.dost.gov.ph/" rel="noreferrer">DOST-SEI Helpdesk <span>↗</span></a>
+  <a href="/help/contact/">Ask an officer <span>→</span></a>
+</nav>
+<% if (emptyDesk) { %>
+<%- include('./handoff') %>
+<% } else { %>
+<div class="desk-index">
+<div class="answers">
+<% if (action === 'ask') { %>
+<a href="/help/#faqs">Browse all FAQs</a>
+<% } else { %>
+<h2 id="faqs"><%= action ? `Search results (${page.totalCount})` : 'Frequently asked questions' %></h2>
+<% if (page.items.length) { %>
+<% for (const source of page.items) { %>
+<details class="faq"><summary><%= source.question %></summary>
+<%- include('./citation', { source }) %>
+</details>
+<% } %>
+<% } else { %>
+<p role="status"><%= action ? 'No reviewed FAQ matches those keywords. Try fewer words.' : 'No reviewed answers are available yet.' %></p>
+<% } %>
+<% if (page.hasOtherPages) { %>
+<form method="<%= action ? 'post' : 'get' %>" class="actions" aria-label="FAQ pages">
+<% if (action) { %><input type="hidden" name="action" value="search"><input type="hidden" name="question" value="<%= questionValue || '' %>"><% } %>
+<% if (page.hasPrevious) { %><button name="page" value="<%= page.previousPageNumber %>">Previous</button><% } %>
+<span>Page <%= page.number %> of <%= page.numPages %></span>
+<% if (page.hasNext) { %><button name="page" value="<%= page.nextPageNumber %>">Next</button><% } %>
+</form>
+<% } %>
+<% if (action) { %><a href="/help/">Clear search</a><% } %>
+<% } %>
+</div>
+<%- include('./handoff') %>
+</div>
+<% } %>
+<%- include('./layout-bottom') %>

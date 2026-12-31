@@ -1,0 +1,28 @@
+<%- include('./layout-top') %>
+<h1>Help requests</h1>
+<p>Assign a request to yourself to read the conversation. Open requests become available again when the assigned officer loses access.</p>
+<nav class="actions" aria-label="Filter requests">
+<a href="?queue=open"<%- queue === 'open' ? ' aria-current="page"' : '' %>>Open</a>
+<a href="?queue=unclaimed"<%- queue === 'unclaimed' ? ' aria-current="page"' : '' %>>Unclaimed</a>
+<a href="?queue=mine"<%- queue === 'mine' ? ' aria-current="page"' : '' %>>All mine</a>
+<a href="?queue=closed"<%- queue === 'closed' ? ' aria-current="page"' : '' %>>Closed by me</a>
+</nav>
+<% if (tickets.length) { %>
+<% for (const ticket of tickets) { %>
+<article class="panel">
+<h2>Request <%= ticket.id %></h2>
+<p><%= ticket.status %> · <%= ticket.priority %> priority · <%= helpers.formatManilaDateTime(ticket.consentedAt) %></p>
+<% if (ticket.assigneeId === user.id) { %>
+<a href="/officers/help/<%= ticket.id %>/">Open request <%= ticket.id %></a>
+<% } else if (ticket.status !== 'Resolved') { %>
+<form method="post" action="/officers/help/<%= ticket.id %>/">
+<input type="hidden" name="revision" value="<%= ticket.revision %>">
+<button name="action" value="claim">Assign request <%= ticket.id %> to me</button>
+</form>
+<% } %>
+</article>
+<% } %>
+<% } else { %>
+<p>No requests in this queue.</p>
+<% } %>
+<%- include('./layout-bottom') %>

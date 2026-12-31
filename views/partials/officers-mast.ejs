@@ -1,0 +1,27 @@
+<header class="editor-header">
+  <nav class="wrap editor-header-inner" aria-label="Account">
+    <a class="editor-brand" href="/officers/"><span class="officer-mark">midsa</span> <span class="officer-label">Officers</span></a>
+    <% if (user) { %>
+      <div class="officer-identity"><%= user.username %><small><%= officerRoles.join(', ') %></small></div>
+    <% } %>
+    <a class="officer-public" href="/">Public site</a>
+    <% if (user) { %>
+      <form method="post" action="/officers/logout/"><button class="secondary">Sign out</button></form>
+    <% } %>
+  </nav>
+  <% if (user) { %>
+    <div class="officer-nav">
+      <div class="wrap">
+        <button class="secondary officer-toggle" type="button" aria-expanded="false" aria-controls="officer-sections" hidden>
+          <span>Sections</span> <%= officerSection ? officerSection.label : 'Work queue' %>
+        </button>
+        <nav id="officer-sections" aria-label="Officer workspace">
+          <a href="/officers/"<%- reqPath === '/officers/' ? ' aria-current="page"' : '' %>>Work queue</a>
+          <% for (const link of officerLinks) { %>
+            <a href="<%= link.url %>"<%- link.current ? ` aria-current="${reqPath === link.url ? 'page' : 'location'}"` : '' %>><%= link.label %></a>
+          <% } %>
+        </nav>
+      </div>
+    </div>
+  <% } %>
+</header>

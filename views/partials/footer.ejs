@@ -1,0 +1,44 @@
+<footer id="contact">
+  <div class="wrap">
+    <% if (reqPath.startsWith('/officers/')) { %>
+    <nav class="officer-utilities" aria-label="Public links">
+      <a href="/">Public site</a>
+      <a href="/news.html">News</a>
+      <a href="/resources/">Resources</a>
+      <a href="/help/">Help Desk</a>
+      <a href="mailto:midsa@g.msuiit.edu.ph">Email MIDSA</a>
+    </nav>
+    <% } else { %>
+    <div class="foot-grid">
+      <div><a href="/" class="brand" aria-label="MIDSA home"><span>MIDSA</span></a>
+        <p>MSU-IIT DOST Scholars’ Association<br>Iligan City, Philippines</p></div>
+      <div><h2>Explore</h2><a href="/news.html">News</a><a href="/resources/">Resources</a><a href="/about/">About MIDSA</a><a href="/about/#programs">Programs</a></div>
+      <div><h2>Contact MIDSA</h2><a href="mailto:midsa@g.msuiit.edu.ph" aria-label="Email MIDSA at midsa@g.msuiit.edu.ph">midsa@g.msuiit.edu.ph</a><a href="/help/">Help Desk</a><a href="/about/#join">Partnerships</a></div>
+    </div>
+    <% } %>
+    <div class="end">
+      <small>© <%= currentYear %> MSU-IIT DOST Scholars’ Association</small>
+      <div class="end-links">
+        <% if (!reqPath.startsWith('/officers/')) { %>
+        <button type="button" class="jump-trigger" data-quick-jump hidden>Quick jump <kbd data-jump-key>Ctrl K</kbd></button>
+        <% } %>
+        <a href="#top">Back to top&nbsp;<span aria-hidden="true">↑</span></a>
+      </div>
+    </div>
+  </div>
+</footer>
+<% if (!reqPath.startsWith('/officers/')) { %>
+<dialog id="quick-jump" class="quick-jump" aria-label="Quick jump across MIDSA">
+  <div class="jump-head">
+    <label for="jump-input" class="ask-sr">Search stories, programs, resources, or pages</label>
+    <input id="jump-input" type="search" placeholder="Jump to a story, program, resource, or page…" autocomplete="off" spellcheck="false">
+    <button type="button" data-jump-close aria-label="Close quick jump">Esc</button>
+  </div>
+  <ul class="jump-list" role="listbox" aria-label="Matching destinations"></ul>
+  <div class="jump-foot">
+    <span>↑↓ navigate · Enter open</span>
+    <span>MIDSA Quick Jump</span>
+  </div>
+</dialog>
+<% } %>
+

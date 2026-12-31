@@ -1,0 +1,27 @@
+<%- include('../workspace/layout-top') %>
+<div class="public-document">
+  <a class="resource-link" href="/resources/"><span aria-hidden="true">←&nbsp;</span>All resources</a>
+  <article class="resource-detail">
+    <header>
+      <p><%= v.category %></p>
+      <h1><%= v.title %></h1>
+      <p><%= v.issuer %></p>
+    </header>
+    <div class="document-copy">
+      <%- helpers.linebreaksHtml(v.summary) %>
+      <div class="actions">
+        <% if (v.size) { %><a class="button" href="/resources/download/<%= v.id %>/">Download <%= v.fileFormat %> (<%= helpers.formatFileSize(v.size) %>)</a><% } %>
+        <a<%- !v.size ? ' class="button"' : '' %> rel="noreferrer" href="<%= v.sourceUrl %>"><span>Official source from <%= v.issuer %></span><span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+    <dl>
+      <div><dt>Version</dt><dd><%= v.number %></dd></div>
+      <div><dt>Effective</dt><dd><%= helpers.formatLongDate(v.effective) %></dd></div>
+      <div><dt>Checked</dt><dd><%= helpers.formatManilaDateTime(v.approvedAt) %></dd></div>
+      <div><dt>Review due</dt><dd><%= helpers.formatLongDate(v.reviewDue) %></dd></div>
+      <% if (v.expires) { %><div><dt>Expires</dt><dd><%= helpers.formatLongDate(v.expires) %></dd></div><% } %>
+    </dl>
+  </article>
+  <a class="resource-link" href="/help/">Ask the Help Desk&nbsp;<span aria-hidden="true">→</span></a>
+</div>
+<%- include('../workspace/layout-bottom') %>

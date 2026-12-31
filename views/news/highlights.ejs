@@ -1,0 +1,13 @@
+<%- include('../workspace/layout-top') %>
+<div class="actions"><h1>Program highlights</h1><a class="button" href="/officers/news/highlights/new/">New highlight</a></div>
+<p>Manage entries on <a href="/#programs">Home</a>. A different publisher must approve each submission.</p>
+<% if (rows.length) { %>
+<% for (const row of rows) { %>
+<section class="panel">
+  <h2><a href="/officers/news/highlights/<%= row.highlightId %>/"><%= row.title %></a></h2>
+  <p><%= row.destinationLabel %> · Order <%= row.position ?? 'unset' %> · <%= row.state %> ·
+  <%= row.live ? 'On Home' : row.visible ? 'Earlier version on Home' : 'Off Home' %></p>
+</section>
+<% } %>
+<% } else { %><p>No highlights yet.</p><% } %>
+<%- include('../workspace/layout-bottom') %>

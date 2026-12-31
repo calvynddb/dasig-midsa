@@ -1,0 +1,64 @@
+<%- include('./layout-top') %>
+<h1>Officer accounts</h1>
+<% if (updated) { %><p role="status">Access updated. Previous sessions and codes have been revoked.</p><% } %>
+<% if (issuedCode) { %><p role="status" class="panel">One-time code for <strong><%= issuedUser %></strong>: <code><%= issuedCode %></code> (share directly with the officer).</p><% } %>
+<% if (error) { %><p role="alert" class="errorlist"><%= error %></p><% } %>
+<div class="roster">
+<section class="card">
+  <h2><%= target ? `Manage ${target.username}` : 'Invite an officer' %></h2>
+  <p>Assign only the access needed for this term. Account administrators can change other officers’ roles and reset their passwords.</p>
+  <form method="post">
+    <% if (!target) { %>
+    <div><label for="id_username">Username</label><input id="id_username" name="username" required maxlength="40"></div>
+    <% } %>
+    <div><label for="id_ends_on">Term ends on</label><input id="id_ends_on" name="ends_on" type="date" value="<%= target ? target.termEndsOn : defaultTermEnd %>" required></div>
+    <fieldset>
+      <legend>Roles</legend>
+      <% for (const role of allRoles) { %>
+      <label><input type="checkbox" name="roles" value="<%= role %>"<%- (target && target.roles.includes(role)) ? ' checked' : '' %>> <%= roleLabels[role] %> (<%= role %>)</label>
+      <% } %>
+    </fieldset>
+    <% if (target) { %>
+      <p>Saving changes cancels open sessions and unused codes. Inactive accounts stay inactive.</p>
+      <button name="action" value="assign">Save role and term</button>
+    <% } else { %>
+      <button name="action" value="invite">Create invitation code</button>
+    <% } %>
+  </form>
+  <% if (target) { %>
+    <h2>Security</h2>
+    <p>Issuing a code activates this account and disables the old password. Deactivation disables both sign-in and recovery until a new code is issued.</p>
+    <form method="post">
+      <button class="secondary" name="action" value="reset">Issue a new code</button>
+      <button class="secondary" name="action" value="revoke">Revoke sessions and codes</button>
+      <button class="secondary" name="action" value="deactivate">Deactivate account</button>
+    </form>
+    <a href="/officers/accounts/">Back to accounts</a>
+  <% } %>
+</section>
+<section class="card">
+  <h2>Other managed officers</h2>
+  <ul>
+  <% if (roster.length) { %>
+  <% for (const member of roster) { %>
+    <li><a href="/officers/accounts/<%= member.id %>/"><%= member.username %></a> · #<%= member.id %>
+      <p><%= !member.isActive ? 'Inactive' : member.termEndsOn < today ? 'Expired' : !member.passwordHash ? 'Awaiting password' : 'Active' %> · Through <%= member.termEndsOn %></p>
+      <small><%= member.roles.join(', ') || 'No roles' %></small>
+    </li>
+  <% } %>
+  <% } else { %><li>No other officers enrolled yet.</li><% } %>
+  </ul>
+  <h2>Recent changes</h2>
+  <ul>
+  <% if (events.length) { %>
+  <% for (const event of events) { %>
+    <li><%= helpers.formatManilaDateTime(event.createdAt) %> Manila<br>
+    #<%= event.actorId %> · <%= event.action %> · #<%= event.targetId %>
+    <% if (event.beforeRoles !== event.afterRoles) { %><p><%= event.beforeRoles || 'No roles' %> → <%= event.afterRoles || 'No roles' %></p><% } %>
+    </li>
+  <% } %>
+  <% } else { %><li>No changes recorded yet.</li><% } %>
+  </ul>
+</section>
+</div>
+<%- include('./layout-bottom') %>

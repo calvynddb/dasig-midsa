@@ -1,0 +1,4 @@
+<p class="passage"><%= source.passage %></p>
+<p><a href="<%= source.url %>" rel="noreferrer"><%= source.title %><span aria-hidden="true">&nbsp;&#8599;</span></a> · <%= source.section %></p>
+<p class="muted"><%= source.authority %> · Version <%= source.version %><br>
+Effective <%= helpers.formatDayMonthYear(source.effectiveOn) %> · Reviewed <%= helpers.formatDayMonthYear(source.reviewedOn) %></p>

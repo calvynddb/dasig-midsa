@@ -1,0 +1,31 @@
+<%- include('./layout-top') %>
+<% if (ticket) { %>
+<h1>Your request</h1>
+<%- include('./ticket_history', { officer: false }) %>
+<% if (ticket.status !== 'Resolved') { %>
+<form method="post" action="/help/status/" autocomplete="off">
+<input type="hidden" name="reference" value="<%= reference %>">
+<input type="hidden" name="revision" value="<%= ticket.revision %>">
+<p>Leave out IDs, grades, financial details, passwords and health information.</p>
+<% if (error) { %><p role="alert" class="errorlist"><%= error %></p><% } %>
+<p><label for="id_reply">Reply</label><textarea id="id_reply" name="message" rows="4" maxlength="2000" required></textarea></p>
+<button name="action" value="reply">Send reply</button>
+</form>
+<% } else { %>
+<p>This request is closed. <a href="/help/contact/">Ask another question</a></p>
+<% } %>
+<% } else { %>
+<div class="request-layout">
+<div class="request-note"><h1>Check a request</h1>
+<p>Use the private reference you received when you sent your request. Keep it to yourself.</p></div>
+<div>
+<% if (missing) { %><p role="alert" class="errorlist">Request unavailable. Check your reference or <a href="/help/contact/">contact an officer</a>.</p><% } %>
+<form method="post" action="/help/status/" autocomplete="off">
+<label for="reference">Private reference</label>
+<input id="reference" name="reference" type="password" autocomplete="off" maxlength="64" required>
+<button type="submit">View request</button>
+</form>
+</div>
+</div>
+<% } %>
+<%- include('./layout-bottom') %>

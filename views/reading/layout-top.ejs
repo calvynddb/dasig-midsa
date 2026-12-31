@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="only light">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#004ACD">
+  <title><%= title %> | MIDSA</title>
+  <% if (typeof status !== 'undefined' && status && status !== 200) { %>
+  <meta name="robots" content="noindex">
+  <% } else { %>
+  <meta name="description" content="<%= description || '' %>">
+  <link rel="canonical" href="<%= canonical || '' %>">
+  <meta property="og:site_name" content="MIDSA">
+  <meta property="og:type" content="<%= typeof story !== 'undefined' && story ? 'article' : 'website' %>">
+  <meta property="og:title" content="<%= title %>">
+  <meta property="og:description" content="<%= description || '' %>">
+  <meta property="og:url" content="<%= canonical || '' %>">
+  <meta property="og:image" content="<%= shareImage || '' %>">
+  <meta property="og:image:alt" content="<%= (typeof story !== 'undefined' && story && story.image) ? story.alt : 'MIDSA' %>">
+  <meta name="twitter:card" content="<%= (typeof story !== 'undefined' && story && story.image) ? 'summary_large_image' : 'summary' %>">
+  <% } %>
+  <link rel="icon" href="/assets/logo.png">
+  <link rel="preload" href="/assets/montserrat.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site.css">
+  <script defer blocking="render" src="/site.js"></script>
+  <% if (section === 'article' && typeof stories !== 'undefined' && stories && stories.length) { %>
+  <script defer src="/assets/gsap-3.15.1.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f"></script>
+  <% } %>
+</head>
+<body id="top" class="<%= section === 'article' ? 'detail' : section %>">
+<a class="skip" href="#main">Skip to content</a>
+<%- include('../partials/mast') %>
+<main id="main" tabindex="-1">

@@ -1,0 +1,34 @@
+<%- include('../workspace/layout-top') %>
+<div class="actions"><h1>News desk</h1><a href="/officers/news/highlights/">Program highlights</a><% if (canEdit) { %><a class="button" href="/officers/news/new/">New article</a><% } %></div>
+<form class="filters news-filters" method="get">
+<label>Search titles and addresses<input type="search" name="q" value="<%= q %>" maxlength="200"></label>
+<label>Category<select name="category"><option value="">All categories</option>
+<% for (const c of categories) { %><option value="<%= c.slug %>"<%- c.slug === category ? ' selected' : '' %>><%= c.name %></option><% } %></select></label>
+<div class="actions">
+<button type="submit">Search</button>
+<% if (q || category) { %><a href="/officers/news/">Clear filters</a><% } %>
+</div>
+</form>
+<% if (rows.length) { %>
+<% for (const row of rows) { %>
+<article class="panel news-row">
+  <span class="badge" data-stage="<%= row.stage %>"><%= row.stage %></span>
+  <div>
+    <h2><a href="/officers/news/<%= row.id %>/"><%= row.title %></a></h2>
+    <% if (row.status === 'published') { %>
+      <small><%= row.stage === 'scheduled' ? 'Scheduled for' : row.stage === 'published' ? 'Published' : 'Previous approval retained · Publication date' %>
+        <time datetime="<%= row.publishedAt %>"><%= helpers.formatDayMonthYear(row.publishedAt) %></time>
+      </small>
+    <% } %>
+  </div>
+  <div class="news-update">
+    Updated <time datetime="<%= row.updatedAt.toISOString() %>"><%= helpers.formatManilaDateTime(row.updatedAt) %></time>
+    <% if (row.lastActor) { %><small>by <%= row.lastActor %></small><% } %>
+  </div>
+</article>
+<% } %>
+<% } else { %><p>No articles found.</p><% } %>
+<% if (canEdit) { %><details class="panel"><summary>Add category</summary>
+<form method="post" action="/officers/news/categories/">
+<label>Public category name<input name="name" required maxlength="40"></label><button>Add category</button></form></details><% } %>
+<%- include('../workspace/layout-bottom') %>

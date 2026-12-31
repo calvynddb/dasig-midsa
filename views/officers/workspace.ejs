@@ -1,0 +1,37 @@
+<%- include('./layout-top') %>
+<div class="editor-heading queue-heading">
+  <h1>Work queue</h1>
+  <form data-loading="Loading work queue…" id="refresh" action="/officers/" method="get">
+    <span role="status" aria-live="polite"></span>
+    <button class="secondary">Refresh</button>
+  </form>
+</div>
+<div class="queue card">
+  <% if (queue.length) { %>
+  <% queue.forEach((link, idx) => { %>
+    <section<%- link.pending ? ' class="pending"' : '' %>>
+      <h2><span class="desk-number" aria-hidden="true"><%= String(idx + 1).padStart(2, '0') %></span><%= link.label %></h2>
+      <div>
+        <% if (link.section === 'news') { %>
+          <a href="/officers/news/highlights/">Program highlights</a>
+          <% if (newsCounts.review || newsCounts.drafts || newsCounts.scheduled) { %>
+            <p class="news-counts">
+              <% if (newsCounts.drafts) { %><strong><%= newsCounts.drafts %> draft<%= newsCounts.drafts === 1 ? '' : 's' %></strong><% } %>
+              <% if (newsCounts.review) { %><strong><%= newsCounts.review %> in review</strong><% } %>
+              <% if (newsCounts.scheduled) { %><span><%= newsCounts.scheduled %> scheduled</span><% } %>
+            </p>
+          <% } else { %>
+            <p>No drafts or scheduled stories.</p>
+          <% } %>
+        <% } else { %>
+          <p><%= link.summary %></p>
+        <% } %>
+      </div>
+      <a class="action" href="<%= link.url %>"><%= link.action %>&nbsp;<span aria-hidden="true">→</span></a>
+    </section>
+  <% }) %>
+  <% } else { %>
+    <section><h2>No assignments</h2><p>Ask an account administrator to check your roles.</p></section>
+  <% } %>
+</div>
+<%- include('./layout-bottom') %>

@@ -1,0 +1,127 @@
+<%- include('../workspace/layout-top') %>
+<a href="/officers/news/">Back to news desk</a>
+<h1><%= story ? 'Saved preview' : 'New article' %></h1>
+<% if (notice) { %><div role="alert" tabindex="-1"><%= notice %></div><% } %>
+<% if (story) { %>
+<div class="actions"><span class="badge"><%= stage %></span>Version <%= story.version %> · <%= latestRev ? latestRev.actorName : story.ownerName %>
+<% if (story.ownerName) { %>Started by <%= story.ownerName %><% } %></div>
+<% if (story.status === 'published') { %><p>Approved copy dated <%= story.publishedAt %>. Draft edits stay private until approval. Archiving withdraws the approved copy immediately.</p><% } %>
+<% if (!buttons.save) { %>
+<article class="panel reading">
+<p class="meta"><%= categoryName %> · <%= story.publishedAt %><%= story.featured ? ' · Featured' : '' %></p>
+<h2><%= story.title %></h2>
+<% if (story.author) { %><p><%= story.author %></p><% } %>
+<% if (story.excerpt) { %><p><%= story.excerpt %></p><% } %>
+<% if (story.image) { %><figure><img src="<%= story.image %>" alt="<%= story.alt %>"><% if (story.caption || story.credit) { %><figcaption><%= story.caption %><% if (story.credit) { %> · <%= story.credit %><% } %></figcaption><% } %></figure><% } %>
+<div class="prose"><%- helpers.bodyHtml(story.body) %></div>
+</article>
+<% } %>
+<form method="post" class="actions">
+  <input type="hidden" name="version" value="<%= story.version %>">
+  <% if (buttons.approve) { %><button name="action" value="approve"><%= buttons.approve %></button><% } %>
+  <% if (stage === 'review' && !buttons.approve) { %><p>A different publisher must approve this submission.</p><% } %>
+  <% if (buttons.returnDraft) { %><button class="secondary" name="action" value="return_draft"><%= buttons.returnDraft %></button><% } %>
+  <% if (buttons.archive) { %><details><summary>Archive options</summary><button name="action" value="archive"><%= buttons.archive %></button></details><% } %>
+</form>
+<% } %>
+<% if (buttons.save) { %>
+<div class="studio-mobile-tabs" role="tablist" aria-label="Editor view" hidden>
+  <button type="button" role="tab" aria-selected="true" data-studio-tab="write">Write</button>
+  <button type="button" role="tab" aria-selected="false" data-studio-tab="preview">Live preview</button>
+</div>
+<div class="editor-studio" data-news-studio data-today="<%= today %>" data-initial-cover="<%= story && story.image ? story.image : '' %>" data-is-new="<%= story ? '0' : '1' %>">
+  <form class="panel studio-form" method="post" enctype="multipart/form-data" data-warn>
+    <input type="hidden" name="version" value="<%= story ? story.version : 0 %>">
+    <h2>Article details</h2>
+    <div><label for="id_title">Headline</label><input id="id_title" name="title" value="<%= values.title || '' %>" required maxlength="200"></div>
+    <div><label for="id_slug">Address slug (optional)</label><input id="id_slug" name="slug" value="<%= values.slug || '' %>" maxlength="120" placeholder="auto-generated from headline"></div>
+    <div class="studio-row">
+      <div><label for="id_category">Category</label>
+        <select id="id_category" name="category" required>
+          <% for (const c of categories) { %><option value="<%= c.slug %>"<%- values.categorySlug === c.slug ? ' selected' : '' %>><%= c.name %></option><% } %>
+        </select>
+      </div>
+      <div>
+        <label for="id_published_at">Publication date (Manila)</label>
+        <input id="id_published_at" name="published_at" type="date" value="<%= values.publishedAt || today %>" required>
+        <p class="schedule-note" data-schedule-note aria-live="polite"></p>
+      </div>
+    </div>
+    <div><label class="studio-check"><input type="checkbox" name="featured" value="1"<%- values.featured ? ' checked' : '' %>> Feature on Home</label></div>
+    <div><label for="id_author">Author / Byline</label><input id="id_author" name="author" value="<%= values.author || '' %>" maxlength="100"></div>
+    <div>
+      <div class="field-head"><label for="id_excerpt">Summary excerpt</label><span class="field-count" data-excerpt-count>0 / 300</span></div>
+      <textarea id="id_excerpt" name="excerpt" rows="2" maxlength="300"><%= values.excerpt || '' %></textarea>
+    </div>
+    <div>
+      <div class="field-head"><label for="id_body">Story body</label><span class="field-count" data-body-stats>0 words · 1 min read</span></div>
+      <div class="format-bar" role="toolbar" aria-label="Story formatting">
+        <button type="button" data-fmt="heading" title="Insert section heading (## )">Heading</button>
+        <button type="button" data-fmt="bold" title="Wrap selection in bold (**text**)"><strong>Bold</strong></button>
+        <button type="button" data-fmt="paragraph" title="Insert a new paragraph break">Paragraph</button>
+        <span class="format-hint">Supports <code>## Heading</code> and <code>**bold**</code></span>
+      </div>
+      <textarea id="id_body" name="body" rows="12" required><%= values.body || '' %></textarea>
+    </div>
+    <div>
+      <label for="id_cover">Upload cover image (optional · max 5 MB)</label>
+      <input id="id_cover" name="cover" type="file" accept="image/jpeg,image/png,image/gif,image/webp">
+      <p class="cover-note" data-cover-note aria-live="polite"></p>
+    </div>
+    <div class="studio-row">
+      <div><label for="id_alt">Cover alt text</label><input id="id_alt" name="alt" value="<%= values.alt || '' %>" maxlength="240"></div>
+      <div><label for="id_credit">Cover credit</label><input id="id_credit" name="credit" value="<%= values.credit || '' %>" maxlength="200"></div>
+    </div>
+    <div><label for="id_caption">Cover caption</label><input id="id_caption" name="caption" value="<%= values.caption || '' %>" maxlength="240"></div>
+    <div class="actions">
+      <button name="action" value="save"><%= buttons.save %></button>
+      <button name="action" value="submit" class="secondary"><%= buttons.submit %></button>
+    </div>
+    <p>Save a draft to preview it privately. Sending for review locks editing until a publisher decides.</p>
+  </form>
+  <aside class="preview-pane" aria-label="Live public preview">
+    <div class="preview-head">
+      <span class="preview-label">Live preview</span>
+      <div class="preview-switch" role="tablist" aria-label="Preview format">
+        <button type="button" role="tab" aria-selected="true" data-preview-mode="article">Article</button>
+        <button type="button" role="tab" aria-selected="false" data-preview-mode="card">Home card</button>
+      </div>
+    </div>
+    <div class="preview-surface" data-preview-article>
+      <article class="preview-article">
+        <h2 class="preview-title" data-pv-title></h2>
+        <p class="preview-meta">
+          <span class="preview-topic" data-pv-category></span>
+          <span data-pv-byline></span>
+        </p>
+        <p class="preview-summary" data-pv-excerpt hidden></p>
+        <figure class="preview-figure" data-pv-figure hidden>
+          <img src="" alt="" data-pv-img>
+          <figcaption data-pv-caption hidden></figcaption>
+        </figure>
+        <div class="prose preview-prose" data-pv-body></div>
+      </article>
+    </div>
+    <div class="preview-surface" data-preview-card hidden>
+      <div class="preview-card-mock">
+        <div class="preview-card-frame" data-pv-card-frame>
+          <img src="" alt="" data-pv-card-img hidden>
+          <span class="preview-card-ph" data-pv-card-ph>Cover image preview</span>
+        </div>
+        <p class="preview-card-meta"><span data-pv-card-cat></span> · <span data-pv-card-date></span><span data-pv-card-feat hidden> · Featured</span></p>
+        <h3 class="preview-card-title" data-pv-card-title></h3>
+        <p class="preview-card-excerpt" data-pv-card-excerpt></p>
+      </div>
+    </div>
+  </aside>
+</div>
+<script defer src="/news-editor.js"></script>
+<% } %>
+<% if (story && story.revisions && story.revisions.length) { %>
+<section class="panel"><h2>Revision history</h2><ol class="timeline" reversed>
+<% for (const r of [...story.revisions].reverse()) { %>
+<li>Version <%= r.number %> · <%= r.action %> · <%= r.actorName %> · <%= helpers.formatManilaDateTime(r.createdAt) %> Manila</li>
+<% } %>
+</ol></section>
+<% } %>
+<%- include('../workspace/layout-bottom') %>

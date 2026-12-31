@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="only light">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title><%= title %> · MIDSA</title>
+<link rel="icon" href="/assets/logo.png">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/workspace.css">
+<script defer src="/workspace.js"></script>
+<% if (reqPath.startsWith('/officers/')) { %>
+<link rel="stylesheet" href="/editor.css">
+<% } else { %>
+<script defer blocking="render" src="/site.js"></script>
+<% } %>
+</head>
+<body id="top" class="workspace">
+<a class="skip" href="#main">Skip to content</a>
+<% if (reqPath.startsWith('/officers/')) { %>
+<%- include('../partials/officers-mast') %>
+<% } else { %>
+<%- include('../partials/mast') %>
+<% if (reqPath.startsWith('/help/')) { %>
+<nav class="wrap actions desk-links" aria-label="Help Desk">
+<a href="/help/">Help Desk</a>
+<a href="/help/contact/">Ask an officer</a>
+<a href="/help/status/">Check a request</a>
+</nav>
+<% } %>
+<% } %>
+<main id="main" class="wrap stack" tabindex="-1">

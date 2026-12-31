@@ -1,0 +1,170 @@
+<%- include('./layout-top') %>
+  <header class="wrap section about-lead split">
+    <div>
+      <h1>About MIDSA</h1>
+      <p>The MSU-IIT DOST-SEI Scholars’ Association is an independent, nonprofit student organization in Iligan City. We bring scholars together for peer tutoring, leadership training and community service.</p>
+      <p>We also help scholars find answers about stipends, academic concerns and campus events.</p>
+    </div>
+    <nav aria-label="On this page">
+      <a class="resource" href="#programs">Program highlights</a>
+      <a class="resource" href="#colleges">Colleges and degrees</a>
+      <a class="resource" href="#scholarships">Scholarship programs</a>
+      <a class="resource" href="#committees">Committee responsibilities</a>
+      <a class="resource" href="#join">Get involved</a>
+    </nav>
+  </header>
+
+  <section class="wrap section directory" id="programs" aria-labelledby="program-title">
+    <header>
+      <h2 id="program-title">Program highlights</h2>
+      <p>In the Patriot Scholar spirit, MIDSA scholars tutor peers, develop leadership skills and serve communities.</p>
+      <small>Source: MIDSA organizational publication, AY <%= academicYear %></small>
+      <details class="goals">
+        <summary>Find a program by goal</summary>
+        <nav aria-label="Scholar goals">
+          <a href="#dungawisko">Review a subject before exams</a>
+          <a href="#midsaccelerate">Prepare for the DOST-SEI exam</a>
+          <a href="#bisig">Explore stress management, finance, health and productivity</a>
+          <a href="#leadership">Develop leadership skills</a>
+          <a href="#midsakuna">Learn disaster response</a>
+          <a href="#midsagakay">Volunteer for outreach</a>
+          <a href="#midserbisyo">Printing, water refills and supplies</a>
+          <a href="#organization-fair">Meet MIDSA on campus</a>
+          <a href="#general-assembly">Raise a concern at assembly</a>
+          <a href="#alay-sa-graduates">Celebrate graduating scholars</a>
+          <a href="#midsapparel">Find scholar apparel</a>
+        </nav>
+      </details>
+    </header>
+    <div>
+      <details open>
+        <summary>Academic support</summary>
+        <dl>
+          <dt id="dungawisko" tabindex="-1">DungawIsko MIDSA Tutorials</dt>
+          <dd>Scholars lead review sessions on difficult subjects before major exams.
+            <span class="question-example">&ldquo;Is a DungawIsko review planned for [subject]?&rdquo;</span>
+            <a class="arrow" href="/help/contact/">Ask an officer</a>
+          </dd>
+          <dt id="midsaccelerate" tabindex="-1">MIDSAccelerate</dt>
+          <dd>Aspiring DOST-SEI scholars prepare for the qualifying exam with practice sessions, mentoring and wellness guidance.</dd>
+        </dl>
+      </details>
+      <details>
+        <summary>Scholar development</summary>
+        <dl>
+          <dt id="bisig" tabindex="-1">BISIG</dt>
+          <dd>Bridging Interventions to Strengthen Individuals with Guidance offers webinars and symposiums on finances, health, productivity, stress management and youth leadership.</dd>
+          <dt id="leadership" tabindex="-1">Leadership Development Opportunities</dt>
+          <dd>MIDSA encourages scholars to join DOST-SEI’s Scholars’ Leadership Camp, National Patriot Scholars Congress and Scholars Technopreneurship Training Program.</dd>
+        </dl>
+      </details>
+      <details>
+        <summary>Service and community</summary>
+        <dl>
+          <dt id="midsakuna" tabindex="-1">MIDSAkuna</dt>
+          <dd>Scholars learn disaster preparedness and response skills. MIDSA also provides financial and material aid during disasters.</dd>
+          <dt id="midsagakay" tabindex="-1">MIDSAgakay</dt>
+          <dd>Volunteers organize donation drives, literacy activities and educational support for underserved communities.
+            <span class="question-example">&ldquo;How can I help with a MIDSAgakay activity?&rdquo;</span>
+            <a class="arrow" href="/help/contact/">Ask an officer</a>
+          </dd>
+          <dt id="midserbisyo" tabindex="-1">MIDSerbisyo</dt>
+          <dd>MIDSerbisyo covers printing, free water refills and school supplies.
+            <span class="question-example">&ldquo;Is printing available, and where should I go?&rdquo;</span>
+            <a class="arrow" href="/help/contact/">Ask an officer</a>
+          </dd>
+        </dl>
+      </details>
+      <details>
+        <summary>Community and scholar identity</summary>
+        <dl>
+          <dt id="organization-fair" tabindex="-1">Organization Fair</dt><dd>Scholars introduce MIDSA to the campus community at the Institute’s annual fair.</dd>
+          <dt id="general-assembly" tabindex="-1">General Assembly</dt><dd>Members raise concerns, discuss policies and make decisions together.</dd>
+          <dt id="alay-sa-graduates" tabindex="-1">Alay sa Graduates</dt><dd>MIDSA honors graduating scholars for their academic achievements and service.</dd>
+          <dt id="midsapparel" tabindex="-1">MIDSApparel</dt><dd>Shirts, lanyards and accessories celebrate scholar identity and support future activities.</dd>
+        </dl>
+      </details>
+    </div>
+  </section>
+
+  <section class="wrap section directory" id="colleges" aria-labelledby="college-title">
+    <header>
+      <h2 id="college-title">Colleges and degrees</h2>
+      <p>MIDSA reported <%= scholarTotal %> S&amp;T scholars across six MSU-IIT colleges in A.Y. <%= academicYear %>. Select a college to see the degrees listed in that year’s publication.</p>
+      <a class="arrow" href="/#community">See the year breakdown</a>
+    </header>
+    <div>
+      <details><summary>Arts and Social Sciences</summary><p>BS Psychology</p></details>
+      <details><summary>Computer Studies</summary><ul>
+        <li>BS Computer Science</li><li>BS Information Systems</li><li>BS Information Technology</li>
+      </ul></details>
+      <details><summary>Education</summary><ul>
+        <li>BSEd Mathematics</li><li>BSEd Biology</li><li>BSEd Chemistry</li><li>BSEd Physics</li><li>BSEd General Science</li><li>BEEd Science and Mathematics</li>
+      </ul></details>
+      <details><summary>Engineering</summary><ul>
+        <li>BS Ceramic Engineering</li><li>BS Chemical Engineering</li><li>BS Civil Engineering</li><li>BS Computer Engineering</li><li>BS Electrical Engineering</li><li>BS Electronics Engineering</li><li>BS Environmental Engineering</li><li>BS Mechanical Engineering</li><li>BS Metallurgical Engineering</li><li>BS Mining Engineering</li>
+      </ul></details>
+      <details><summary>Health Sciences</summary><p>BS Nursing (BASE and BASE-Merit only)</p></details>
+      <details><summary>Science and Mathematics</summary><ul>
+        <li>BS Biology</li><li>BS Chemistry</li><li>BS Physics</li><li>BS Marine Biology</li><li>BS Mathematics</li><li>BS Statistics</li>
+      </ul></details>
+    </div>
+  </section>
+
+  <section class="wrap section directory" id="scholarships" aria-labelledby="scholarship-title">
+    <header>
+      <h2 id="scholarship-title">Scholarship programs</h2>
+      <p>These summaries describe scholarships represented in MIDSA’s A.Y. <%= academicYear %> publication. Check current requirements with the provider.</p>
+      <a class="external" href="https://helpdesk.sei.dost.gov.ph/">DOST-SEI Helpdesk for DOST-SEI programs</a>
+      <p>For BASE and BASE-Merit, check the latest guidance from the Ministry of Science and Technology (MOST) in BARMM.</p>
+    </header>
+    <dl>
+      <dt>RA 7687</dt><dd>Supports talented students in priority science and technology fields whose families meet the program’s income criteria.</dd>
+      <dt>RA 2067 / Merit</dt><dd>Recognizes academic achievement and strong aptitude in science and mathematics.</dd>
+      <dt>RA 10612 / JLSS</dt><dd>This Junior Level Science Scholarship supports incoming third-year students already enrolled in priority STEM degree programs.</dd>
+      <dt>BASE</dt><dd>Bangsamoro Assistance for Science Education supports incoming first-year students from the Bangsamoro Autonomous Region in Muslim Mindanao (BARMM) in priority S&amp;T fields.</dd>
+      <dt>BASE-Merit</dt><dd>This merit-based program supports incoming first-year students from BARMM who excel in science and mathematics and pursue degrees in priority science and technology fields.</dd>
+    </dl>
+  </section>
+
+  <section class="wrap section directory" id="committees" aria-labelledby="committee-title">
+    <header>
+      <h2 id="committee-title">Committee responsibilities</h2>
+      <p>Find the team behind a service or project in MIDSA’s A.Y. <%= academicYear %> committee guide.</p>
+    </header>
+    <div>
+      <details><summary>Internal Affairs Department</summary>
+        <dl>
+          <dt>Budget and Finance</dt><dd>Plans budgets, tracks collections and spending, publishes financial statements and runs fundraising projects.</dd>
+          <dt>Communications and Welfare</dt><dd>Handles inquiries, brings student feedback to the administration and tracks scholar participation.</dd>
+          <dt>Operations and Resources</dt><dd>Maintains office tools, manages equipment and supplies, and prepares property reports.</dd>
+          <dt>Services and Administration</dt><dd>Keeps office services available and organizes officer evaluations, recognition and training.</dd>
+        </dl>
+      </details>
+      <details><summary>External Affairs Department</summary>
+        <dl>
+          <dt>Academic Affairs</dt><dd>Develops learning materials, workshops and review programs for scholars and aspiring scholars.</dd>
+          <dt>Environment and Community Extension</dt><dd>Organizes volunteer work, sustainability campaigns, outreach and emergency relief.</dd>
+          <dt>Publications and Media</dt><dd>Designs graphics, manages social channels and documents activities.</dd>
+          <dt>Public Relations</dt><dd>Handles official communications, partnerships and sponsorships.</dd>
+        </dl>
+      </details>
+      <details><summary>Secretariat Committee</summary><p>Records meeting minutes, maintains archives and coordinates the handover of records when leadership changes.</p></details>
+    </div>
+  </section>
+
+  <section id="join" tabindex="-1" aria-labelledby="join-title">
+    <div class="wrap split">
+      <h2 id="join-title">Get involved</h2>
+      <div>
+        <h3>Ask about a program</h3>
+        <p>Name the activity and tell us what you’d like to learn or how you’d like to help.</p>
+        <a class="arrow" href="/help/contact/">Ask an officer</a> or email
+        <a href="mailto:midsa@g.msuiit.edu.ph">midsa@g.msuiit.edu.ph</a>
+        <h3>Partner with MIDSA</h3>
+        <p>Send your campus event or community project proposal with the dates and the role you have in mind for MIDSA.</p>
+        <a href="mailto:midsapartnerships@gmail.com">midsapartnerships@gmail.com</a>
+      </div>
+    </div>
+  </section>
+<%- include('./layout-bottom') %>
