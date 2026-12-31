@@ -4,9 +4,29 @@
   const log = chat.querySelector("#answer");
   const status = chat.querySelector(".ask-status");
   const prompts = chat.querySelector(".ask-prompts");
-  const send = chat.querySelector("button[value=ask]");
+  const send = chat.querySelector(".ask-compose button[value=ask]");
   const reset = chat.querySelector(".ask-reset");
   let active;
+
+  function keepVisible() {
+    if (document.activeElement !== input) return;
+    const viewport = window.visualViewport;
+    const bottom = (viewport?.offsetTop || 0) + (viewport?.height || innerHeight) - 12;
+    const top = Math.max(viewport?.offsetTop || 0, document.querySelector(".mast")?.getBoundingClientRect().bottom || 0) + 12;
+    const line = input.closest(".ask-line").getBoundingClientRect();
+    const start = log.children.length ? log.getBoundingClientRect().top : line.top;
+    const delta = line.bottom > bottom ? line.bottom - bottom :
+      Math.min(0, Math.max(start - top, line.bottom - bottom));
+    if (delta) window.scrollBy({top: delta, behavior: "instant"});
+  }
+  window.visualViewport?.addEventListener("resize", keepVisible);
+  window.addEventListener("resize", keepVisible);
+
+  function busy(value) {
+    send.disabled = value;
+    for (const choice of log.querySelectorAll(".ask-choices button")) choice.disabled = value;
+    chat.toggleAttribute("data-loading", value);
+  }
 
   reset.addEventListener("click", event => {
     event.preventDefault();
@@ -15,11 +35,11 @@
     log.replaceChildren();
     status.textContent = "";
     input.value = "";
-    send.disabled = false;
-    chat.removeAttribute("data-loading");
+    busy(false);
     if (prompts) prompts.hidden = false;
     reset.hidden = true;
     input.focus();
+    keepVisible();
   });
 
 
@@ -39,9 +59,10 @@
 
     const hadFocus = document.activeElement === button;
     const draft = input.value;
-    send.disabled = true;
+    if (hadFocus) input.focus({preventScroll: true});
+    busy(true);
     if (prompts) prompts.hidden = true;
-    chat.setAttribute("data-loading", "");
+    keepVisible();
     status.textContent = "Checking reviewed answers…";
     reset.hidden = false;
     const controller = new AbortController();
@@ -73,24 +94,16 @@
       log.append(turn);
 
       if (button === send && input.value === draft) input.value = "";
-      log.scrollTop = turn.offsetTop;
-      if (document.activeElement === document.body || document.activeElement === input) {
-        input.focus({preventScroll: true});
-        log.scrollIntoView({block: "nearest"});
-      }
+      if (!log.contains(document.activeElement)) log.scrollTop = turn.offsetTop;
     } catch {
       if (active === controller) status.textContent = "No response received. Try again or ask an officer.";
     } finally {
       clearTimeout(timer);
       if (active !== controller) return;
       active = null;
-      send.disabled = false;
-      chat.removeAttribute("data-loading");
+      busy(false);
       if (prompts && !log.children.length) prompts.hidden = false;
-      if (hadFocus && (document.activeElement === document.body || document.activeElement === button)) {
-        const target = prompts?.contains(button) && !prompts.hidden ? button : input;
-        target.focus();
-      }
+      keepVisible();
     }
   });
 })();

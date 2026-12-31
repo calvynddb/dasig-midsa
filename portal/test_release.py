@@ -2,12 +2,13 @@ from io import StringIO
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command, CommandError
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
-from portal.demo import catalog
+from portal.catalog import catalog
 from portal.deployment import production_config
 from portal.management.commands.prepare_private_schema import Command as SchemaCommand
 from portal.models import Article, HighlightRevision, PrivateCover
@@ -33,7 +34,7 @@ class ConfigTests(SimpleTestCase):
             with self.assertRaises(ImproperlyConfigured):
                 production_config(dict(env, **changes))
 
-    @override_settings(PRODUCTION=True, DEMO=False, TRANSACTION_POOL=False)
+    @override_settings(PRODUCTION=True, TRANSACTION_POOL=False)
     def test_schema_audit_rejects_grants_public_tables_and_missing_tables(self):
         driver = MagicMock()
         cursor = driver.connect.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
@@ -72,6 +73,27 @@ class SeedTests(TestCase):
     def seed(self, **kwargs):
         call_command("seed_public", stdout=StringIO(), **kwargs)
 
+    def test_persistent_routes_and_access(self):
+        client = Client(enforce_csrf_checks=True)
+        self.assertEqual(client.get("/api/news").json()["articles"], [])
+        self.seed()
+        self.assertEqual(len(client.get("/api/news").json()["articles"]), 4)
+        for path in ("/", "/news.html", "/resources/", "/help/", "/help/contact/", "/officers/login/"):
+            self.assertEqual(client.get(path).status_code, 200, path)
+        self.assertEqual(client.get("/officers/").status_code, 302)
+        self.assertEqual(client.get("/api/admin/news").status_code, 401)
+        self.assertEqual(client.post("/help/").status_code, 403)
+        user = get_user_model().objects.create_user("fixture-editor")
+        client.force_login(user)
+        self.assertEqual(client.get("/api/admin/news").status_code, 403)
+        user.groups.add(Group.objects.get_or_create(name="news.edit")[0])
+        for path in ("/officers/", "/officers/news/", "/api/admin/news"):
+            self.assertEqual(client.get(path).status_code, 200, path)
+        self.assertEqual(client.get("/officers/help/").status_code, 403)
+        self.assertEqual(client.post("/officers/logout/").status_code, 403)
+        for path in ("/api/news", "/api/admin/news"):
+            self.assertEqual(client.post(path, HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value).status_code, 405)
+
     def test_public_only(self):
         self.seed()
         self.seed()
@@ -84,9 +106,13 @@ class SeedTests(TestCase):
         self.assertContains(home, "/assets/program-penguin.webp", count=5)
         for story in catalog():
             self.assertContains(home, story.image)
+            self.assertContains(home, f"{story.preview_path}-480.webp 480w")
             page = self.client.get("/article.html", {"slug": story.slug})
             self.assertContains(page, story.hashtags)
             self.assertContains(page, "edition-article")
+            self.assertNotContains(page, f"{story.preview_path}-480.webp")
+        self.assertNotContains(home, "Lorem ipsum")
+        self.assertNotContains(home, "gsap-3.15.1")
         Article.objects.update(status="draft")
         HighlightRevision.objects.update(live=False)
         self.seed()

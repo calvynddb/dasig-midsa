@@ -157,9 +157,13 @@ document.addEventListener('DOMContentLoaded', () => {
     for (let i = first; i < end; i++) {
       // Keep the last grain moving until the whole reveal is complete.
       const delay = i === grains.length - 1 ? 49 : i * 37 % 48;
-      const t = Math.min(1, Math.max(0, (front - i - delay) / 92));
-      grains[i].style.opacity = t;
-      grains[i].style.transform = t === 1 ? '' : 'translateY(' + (-18 * (1 - t) ** 2) + 'px)';
+      const start = i + delay;
+      if (front <= start || prior >= start + 92) continue;
+      // These decorative dots have no other inline styles. Commit both
+      // properties together and skip dots still hidden or already settled.
+      const t = Math.min(1, (front - start) / 92);
+      grains[i].style.cssText = t === 1 ? 'opacity:1' :
+        'opacity:' + t + ';transform:translateY(' + (-18 * (1 - t) ** 2) + 'px)';
     }
     dots.classList.toggle('forming', progress < 1);
   }

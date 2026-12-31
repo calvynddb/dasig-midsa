@@ -49,7 +49,7 @@ def security_headers(get_response):
         return response
 
     def protect(request):
-        response = get_response(request) if settings.DEMO else local_response(request)
+        response = local_response(request)
         if response.status_code == 503:
             response["Cache-Control"] = "no-store"
         response.setdefault("Content-Security-Policy", (

@@ -62,29 +62,7 @@ MIDDLEWARE.insert(0, "portal.public.security_headers")
 WSGI_APPLICATION = "server.application"
 PRODUCTION = bool(os.environ.get("VERCEL") == "1" or os.environ.get("VERCEL_ENV")
                   or os.environ.get("MIDSA_PRODUCTION") == "1" or os.environ.get("DATABASE_URL"))
-DEMO = os.environ.get("MIDSA_DEMO") == "1"
-if DEMO:
-    from django.core.exceptions import ImproperlyConfigured
-
-    if os.environ.get("DATABASE_URL") or os.environ.get("MIDSA_PRODUCTION") == "1":
-        raise ImproperlyConfigured("Use a separate demo environment without production settings.")
-    DATABASES = {"default": {"ENGINE": "django.db.backends.dummy"}}
-    HELP_PROVIDER = None
-    MIDDLEWARE = ["portal.public.security_headers", "django.middleware.security.SecurityMiddleware",
-                  "django.middleware.common.CommonMiddleware",
-                  "django.middleware.clickjacking.XFrameOptionsMiddleware"]
-    TEMPLATES[0]["OPTIONS"]["context_processors"] = ["django.template.context_processors.request"]
-    if PRODUCTION:
-        ALLOWED_HOSTS = [host.strip() for host in os.environ.get("MIDSA_ALLOWED_HOSTS", "").split(",")
-                         if host.strip()]
-        ALLOWED_HOSTS.extend(os.environ[key] for key in
-                             ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL")
-                             if os.environ.get(key))
-        if not ALLOWED_HOSTS or any("*" in host or host.startswith(".") for host in ALLOWED_HOSTS):
-            raise ImproperlyConfigured("Configure exact demo hosts.")
-        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-        SECURE_SSL_REDIRECT = True
-elif PRODUCTION:
+if PRODUCTION:
     from .deployment import production_config
 
     SECRET_KEY, ALLOWED_HOSTS, DATABASES["default"] = production_config(os.environ)

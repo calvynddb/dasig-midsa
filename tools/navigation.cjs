@@ -1,16 +1,14 @@
 const {chromium}=require('playwright');
-const {spawn}=require('node:child_process');
+const preview = require('./preview.cjs');
 const {once}=require('node:events');
 const sharp=require('sharp');
 const assert=require('node:assert/strict');
 async function main(){
- const server=spawn(process.env.PYTHON||'python',['server.py'],{env:{...process.env,
-   HOST:'127.0.0.1',PORT:'0',MIDSA_DEMO:'1',MIDSA_PRODUCTION:'',DATABASE_URL:'',VERCEL:'',VERCEL_ENV:'',
-   MIDSA_ALLOWED_HOSTS:'127.0.0.1',MIDSA_HTTPS:'0',MIDSA_HELP_PROVIDER:'',MIDSA_SECRET_KEY:'synthetic'}});
+ const server = preview();
  let browser;
  try {
    server.stderr.resume();
-   const [line]=await once(server.stdout,'data');
+   const [line]=await Promise.race([once(server.stdout,'data'), once(server,'exit')]);
    const base=line.toString().trim().split(' ').pop();
    assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/);
    browser=await chromium.launch({channel:'chrome',args:['--no-proxy-server','--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']});

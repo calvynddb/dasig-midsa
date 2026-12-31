@@ -1,14 +1,10 @@
 const assert = require('node:assert/strict');
-const {spawn} = require('node:child_process');
+const preview = require('./preview.cjs');
 const {once} = require('node:events');
 const {chromium} = require('playwright');
 
 async function main() {
-  const server = spawn(process.env.PYTHON || 'python', ['-B','server.py'], {
-    env:{...process.env, HOST:'127.0.0.1', PORT:'0', MIDSA_DEMO:'1', MIDSA_PRODUCTION:'',
-      DATABASE_URL:'', VERCEL:'', VERCEL_ENV:'', MIDSA_ALLOWED_HOSTS:'127.0.0.1',
-      MIDSA_HTTPS:'0', MIDSA_HELP_PROVIDER:'', MIDSA_SECRET_KEY:'synthetic'}
-  });
+  const server = preview();
   let browser;
   try {
     server.stderr.on('data', data => { if (!data.toString().includes('GET /')) process.stderr.write(data); });

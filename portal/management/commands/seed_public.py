@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from portal import media
 from portal.accounts import current
-from portal.demo import PROGRAMS, catalog
+from portal.catalog import PROGRAMS, catalog
 from portal.models import Article, Category, Highlight, HighlightRevision
 from resources.models import Resource, ResourceEvent, ResourceVersion
 from support.knowledge_models import Source
@@ -71,8 +71,8 @@ class Command(BaseCommand):
         parser.add_argument("--reviewed-on", type=date.fromisoformat)
 
     def handle(self, steward_id, reviewer_id, reviewed_on, **options):
-        if settings.DEMO or (settings.PRODUCTION and (
-                not os.environ.get("DATABASE_URL") or settings.TRANSACTION_POOL)):
+        if settings.PRODUCTION and (
+                not os.environ.get("DATABASE_URL") or settings.TRANSACTION_POOL):
             raise CommandError("Use an explicit direct/session DATABASE_URL for production seeding.")
         with transaction.atomic():
             if any(v is not None for v in (steward_id, reviewer_id, reviewed_on)):

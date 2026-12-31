@@ -1,6 +1,14 @@
 """Conservative question matching. This module has no database or network access."""
 import re
 import unicodedata
+from operator import attrgetter
+
+from .knowledge_models import UNSAFE
+
+citation_identity = attrgetter(
+    "pk", "question", "passage", "title", "url", "authority", "version", "section",
+    "effective_on", "reviewed_on", "expires_on", "approved_at", "steward_id", "reviewer_id", "replaces_id",
+)
 
 PRIVATE = re.compile(
     r"@|\d{5}|\b(?:i|me|my|mine|our|ako|ko|aking|personal|private|grades?|bank|medical|"
@@ -28,17 +36,38 @@ def wording(text):
     return re.sub(r"\bdeadlines$", "deadline", value.removeprefix("what is the "))
 
 
+def blocked(question):
+    value = normalize(question)
+    return PRIVATE.search(value) or re.search(UNSAFE, value)
+
+
 def suggestions(question, candidates):
-    if PRIVATE.search(normalize(question)):
+    if blocked(question):
         return []
     wanted = terms(question)
-    ranked = sorted(candidates, key=lambda s: len(wanted & terms(s.question)), reverse=True)
-    return [s.question for s in ranked[:3] if wanted & terms(s.question)]
+    key = wording(question)
+    groups = {}
+    for source in candidates:
+        groups.setdefault(wording(source.question), []).append(source)
+    # An exact refusal (including conflicting evidence) needs human review.
+    if key in groups:
+        return []
+    ranked = sorted(groups.values(), key=lambda rows: len(wanted & terms(rows[0].question)), reverse=True)
+    choices = []
+    for rows in ranked:
+        title = rows[0].question
+        if not wanted & terms(title):
+            break
+        if select(title, rows)[0]:
+            choices.append(title)
+            if len(choices) == 3:
+                break
+    return choices
 
 
 def select(question, candidates):
     """Only return an unambiguous reviewed FAQ. Candidates are already public."""
-    if PRIVATE.search(normalize(question)):
+    if blocked(question):
         return None, "Please ask an officer about personal records or decisions."
     wanted = wording(question)
     if not terms(question):

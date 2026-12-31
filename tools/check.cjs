@@ -205,7 +205,7 @@ async function run(browser, base, capture, pdf) {
   }
   const preview = await page.locator('.prose').innerText();
   await page.goto('/news.html?category=retired');
-  assert.equal(await page.locator('.demo').count(),0);
+  assert.equal(await page.locator('#grid .card').count(),1);
   await page.getByText(/That category is unavailable/).waitFor();
   await page.locator('form[role=search] details:not([open]) summary').click();
   await page.selectOption('select[name=category]','events');

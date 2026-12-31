@@ -2,7 +2,7 @@
 
 This Django portal brings together news, a document library, reviewed answers, private support requests and officer accounts. See the [engineering verification matrix](docs/RELEASE-13.md), [architecture](docs/ARCHITECTURE.md) and [design review](docs/MIDSA-DESIGN-REVIEW.md). Publication requires separate approval.
 
-For the four-report read-only preview see [demo setup](docs/VERCEL.md#read-only-proof-of-concept). For hosted environments see [Vercel configuration and private storage](docs/VERCEL.md). The SQLite and filesystem instructions below apply to local installations.
+For a disposable seeded SQLite preview see [local preview](docs/VERCEL.md#local-preview). For hosted environments see [Vercel configuration and private storage](docs/VERCEL.md). The SQLite and filesystem instructions below apply to local installations.
 
 ## Run locally
 
@@ -96,7 +96,7 @@ A single 14-second timeline drives four compact or eight desktop tiles. ScrollTr
 
 ### Public reading and image clearance
 
-[Public views](portal/reading.py) use `Article.objects.live()` for home, archive, detail, related links and mosaic selection. No demo content is substituted on loopback. Use Django tests for synthetic examples.
+[Public views](portal/reading.py) use `Article.objects.live()` for home, archive, detail, related links and mosaic selection. No sample content is substituted on loopback. Use Django tests for synthetic examples.
 
 To enable photos, set `MIDSA_MOSAIC_COVERS` in Django settings to an ordered mapping of cleared article slugs to their exact local `MediaAsset.checksum` values. Leave it empty until communications approves reuse, credit terms and center crops on desktop and phone. Only choose photos cleared for decorative use without an adjacent credit. The first four distinct matching local files appear. Replacing a cover with different bytes or withdrawing the story removes that selection on the next request.
 

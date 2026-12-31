@@ -1,4 +1,9 @@
 import hashlib
+from functools import wraps
+from urllib.parse import urlencode
+
+from django.db import DatabaseError
+from django.urls import reverse
 
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
@@ -22,8 +27,35 @@ def require_manager(request):
         raise PermissionDenied
 
 
+def public_availability(view):
+    @wraps(view)
+    def checked(request, *args, **kwargs):
+        if kwargs.get("managed"):
+            return view(request, *args, **kwargs)
+        try:
+            return view(request, *args, **kwargs)
+        except DatabaseError:
+            route = request.resolver_match.url_name
+            retry = reverse(route, kwargs=kwargs)
+            if route == "resource-library":
+                filters = {k: request.GET[k] for k, limit in (("q", 150), ("category", 60))
+                           if 0 < len(request.GET.get(k, "")) <= limit}
+                page = request.GET.get("page", "")
+                if page.isdecimal() and len(page) <= 9 and int(page):
+                    filters["page"] = page
+                if filters:
+                    retry += "?" + urlencode(filters)
+            try:
+                return render(request, "resources/unavailable.html", {"retry": retry}, status=503)
+            except DatabaseError:
+                return HttpResponse("Resources are temporarily unavailable. Please retry later.",
+                                    content_type="text/plain", status=503)
+    return checked
+
+
 @never_cache
 @require_safe
+@public_availability
 def library(request):
     versions = ResourceVersion.objects.public().defer("content").select_related("resource")
     categories = versions.order_by("category").values_list("category", flat=True).distinct()
@@ -42,6 +74,7 @@ def library(request):
 
 @never_cache
 @require_safe
+@public_availability
 def detail(request, slug):
     version = get_object_or_404(ResourceVersion.objects.public().defer("content"), resource__slug=slug)
     return render(request, "resources/detail.html", {"v": version})
@@ -49,6 +82,7 @@ def detail(request, slug):
 
 @never_cache
 @require_safe
+@public_availability
 def download(request, pk, managed=False):
     if managed:
         require_manager(request)

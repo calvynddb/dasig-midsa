@@ -1,15 +1,10 @@
-"""Bundled public catalog shared by the read-only demo and explicit release seed."""
+"""Bundled public catalog for explicit seeding and published story metadata."""
 import json
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
-from django.shortcuts import render
-from django.urls import path
 from django.utils.text import slugify
-from django.views.decorators.http import require_safe
-
-from .reading import headline
 
 
 PROGRAMS = (
@@ -34,22 +29,11 @@ def catalog():
         title = report["title"]
         category = SimpleNamespace(name=report["category"], slug=slugify(report["category"]))
         stories.append(SimpleNamespace(
-            slug=report["slug"], title=title, headline=headline(title), category=category,
+            slug=report["slug"], title=title, category=category,
             author=report["byline"], source=report["source"], hashtags=report["hashtags"],
             excerpt=paragraphs[0], body="\n\n".join(paragraphs),
             published_at=date.fromisoformat(report["eventDate"]),
+            preview_path=f"/assets/{report['slug']}",
             image=f"/assets/{report['slug']}.webp", alt=f"MIDSA Bulletin spread for {title}",
         ))
     return sorted(stories, key=lambda story: story.published_at, reverse=True)
-
-
-@require_safe
-def information(request, title):
-    return render(request, "reading/demo.html", dict(title=title, demo=True))
-
-
-demo_pages = [
-    path("resources/", information, {"title": "Resources"}),
-    path("help/", information, {"title": "Help Desk"}),
-    path("help/contact/", information, {"title": "Help Desk"}),
-]

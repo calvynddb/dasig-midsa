@@ -6,7 +6,7 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from .answers import screen, select, suggestions, terms
+from .answers import citation_identity, screen, select, suggestions, terms
 from .common import allowed, endpoint
 from .knowledge_models import Source
 from .models import ProviderUsage
@@ -77,8 +77,7 @@ def help_desk(request):
                     # withdrawals, expiry and newly conflicting guidance.
                     fresh = list(Source.objects.current().order_by("question", "pk")[:501])
                     current, _ = select(query, fresh)
-                    if (len(fresh) <= 500 and current == answer
-                            and current.question == answer.question and current.passage == answer.passage):
+                    if current and len(fresh) <= 500 and citation_identity(current) == citation_identity(answer):
                         context["answer"] = current
                 if "answer" not in context:
                     reason = "I couldn’t confirm this guidance. Please check with an officer."
@@ -102,19 +101,22 @@ def help_desk(request):
             sources = sources.filter(Q(question__icontains=term) | Q(passage__icontains=term)
                                      | Q(authority__icontains=term) | Q(title__icontains=term))
     page = request.POST.get("page") if form.is_bound else request.GET.get("page")
+    if not form.is_bound:
+        # Reuse only a complete request-local library. At the sentinel, paginate
+        # the original queryset and withhold prompts rather than hiding conflicts.
+        candidates = list(sources[:501])
+        if len(candidates) <= 500:
+            sources = candidates
     context["page"] = Paginator(sources, 10).get_page(page)
     if status == 200 and not context["page"]:
         context["empty_desk"] = not form.is_bound or not Source.objects.current().exists()
-    if not form.is_bound:
-        # Only offer short prompts that the local matcher can answer.
-        candidates = list(sources[:501])
-        if len(candidates) <= 500:
-            prompts = []
-            for source in candidates[:8]:
-                title = source.question
-                if len(title) <= 96 and title not in prompts and select(title, candidates)[0]:
-                    prompts.append(title)
-                    if len(prompts) == 3:
-                        break
-            context["prompts"] = prompts
+    if not form.is_bound and len(candidates) <= 500:
+        prompts = []
+        for source in candidates[:8]:
+            title = source.question
+            if len(title) <= 96 and title not in prompts and select(title, candidates)[0]:
+                prompts.append(title)
+                if len(prompts) == 3:
+                    break
+        context["prompts"] = prompts
     return render(request, "support/help.html", context, status=status)

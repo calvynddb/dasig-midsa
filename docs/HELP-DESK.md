@@ -18,9 +18,9 @@ Apply the support migrations with `manage.py migrate`. There are no seeded FAQs 
 
 Both FAQ search and the assistant use Source.objects.current(). Search uses up to 16 keywords. Automatic answers require ordered wording with the same qualifiers, dates and negation. Matching folds case, normalizes spacing and accepts a trailing question mark, the “what is the” prefix and a final deadline/deadlines variant. Broader overlap can suggest FAQ titles without quoting a passage. It quotes the reviewed passage with its citation, or abstains on ambiguity, personal prompts or missing support. The assistant abstains above 500 current entries until indexed conflict detection is available. It cannot reconcile differently worded claims reliably. Do not approve conflicting versions. Raw questions are submitted by POST and are neither stored as records nor forwarded to officers.
 
-## Ask MIDSA on /help/
+## Ask Pulse on /help/
 
-Publish current, reviewed public FAQs through the knowledge workflow before testing chat. With none available, the composer is disabled and human help remains available. For a small library the page suggests up to three short, answerable titles from the first eight current entries. Send or Enter asks one independent question. Search FAQs uses the same input for keyword search.
+With no current reviewed FAQs, Send still routes visitors to programs, resources or human help. A related question requires a separate submission and a fresh approval check. Contact starts a blank request and never forwards the chat. For a small library the page suggests up to three short, answerable titles from the first eight current entries. Send or Enter asks one independent question. Search FAQs uses the same input for keyword search.
 
 The same CSRF-protected POST handles both modes. The deferred /help/ask.js requests a single rendered exchange using the X-Ask-MIDSA header set to turn. The conversation exists only on the current page. Clear chat opens a fresh page. Without JavaScript each submission renders a full page with one exchange. No conversation history is added to requests or saved to a ticket. Keep request bodies out of infrastructure logs.
 

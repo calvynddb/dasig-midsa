@@ -1,4 +1,7 @@
 from datetime import timedelta
+from unittest.mock import patch
+
+from django.db import DatabaseError
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -47,6 +50,24 @@ class LibraryTests(TestCase):
         self.client.force_login(self.reviewer)
         response = self.client.post(f"/officers/documents/{v.pk}/{action}/", {"generation": generation})
         self.assertEqual(response.status_code, status)
+
+    def test_public_outage_and_recovery(self):
+        self.assertContains(self.reader.get("/resources/"), "No current forms")
+        v = self.submit()
+        self.action(v, 0)
+        for url in ("/resources/?q=test&category=Guides", "/resources/fixture/", f"/resources/download/{v.pk}/"):
+            with patch.object(ResourceVersion.objects, "public", side_effect=DatabaseError("sensitive")):
+                response = self.reader.get(url)
+                self.assertContains(response, url.replace("&", "&amp;"), status_code=503)
+                self.assertIn("no-store", response["Cache-Control"])
+                self.assertNotIn("Content-Disposition", response)
+                self.assertNotIn(b"sensitive", response.content)
+                self.assertNotIn(b"test content", response.content)
+            self.assertEqual(self.reader.get(url).status_code, 200)
+        with patch("django.db.models.query.FlatValuesListIterable.__iter__", side_effect=DatabaseError):
+            self.assertEqual(self.reader.get("/resources/").status_code, 503)
+        with patch("resources.views.render", side_effect=DatabaseError):
+            self.assertContains(self.reader.get("/resources/"), "temporarily unavailable", status_code=503)
 
     def test_replacement_and_public_withdrawal(self):
         v = self.submit()

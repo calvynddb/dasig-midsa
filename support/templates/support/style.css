@@ -65,7 +65,7 @@ display:block;width:100%;border:1px solid var(--muted);border-radius:.25rem;back
 .ask-user{max-width:88%;margin:1rem 0 .85rem auto;background:var(--blue);color:white;border-bottom-right-radius:.25rem}
 .ask .ask-prompts>*{margin:0}
 .ask .ask-prompts button{border-radius:1.5rem;border-color:#9bc7ef;font-size:.92rem;text-align:left}
-.ask #answer{position:relative;max-height:54vh;overflow:auto;scroll-margin:1rem}
+.ask #answer{position:relative;max-height:min(54dvh, max(7rem, 100dvh - 15rem));overflow:auto;scroll-margin:1rem}
 .ask #answer:not(:has(.ask-turn)){display:none}
 .ask-turn{padding:.4rem .4rem 1rem;overflow-wrap:anywhere}
 .ask .ask-status{margin:.8rem 0;font-size:.92rem}

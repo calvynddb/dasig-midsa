@@ -146,8 +146,18 @@ class AnswerEvaluation(TestCase):
     def test_candidate_limit_does_not_hide_conflict(self):
         Source.objects.bulk_create([Source(**(self.data | {"question": f"Other topic {i}?"}))
                                     for i in range(499)])
-        self.assertContains(self.ask(), self.data["passage"])
+        with self.assertNumQueries(1):
+            page = self.client.get("/help/?page=50")
+        self.assertEqual(len(page.context["page"]), 10)
+        self.assertEqual(page.context["page"][9], self.source)
+        self.assertTrue(page.context["prompts"])
+        with self.assertNumQueries(2):
+            self.assertContains(self.ask(), self.data["passage"])
         Source.objects.create(**(self.data | {"passage": "New date."}))
+        page = self.client.get("/help/?page=51")
+        self.assertEqual(page.context["page"].number, 51)
+        self.assertEqual(len(page.context["page"]), 1)
+        self.assertNotIn("prompts", page.context)
         response = self.ask()
         self.assertNotIn("answer", response.context)
         self.assertContains(response, "narrow your search")
@@ -220,16 +230,46 @@ class AnswerEvaluation(TestCase):
     def test_source_changes_during_check(self):
         def change(**fields):
             if changes:
-                Source.objects.update(**changes)
+                Source.objects.filter(pk=self.source.pk).update(**changes)
             else:
                 Source.objects.create(**(self.data | {"passage": "A conflicting excerpt."}))
             return True
 
-        with self.settings(HELP_PROVIDER=change, HELP_PROVIDER_MONTHLY_CALLS=10):
-            for changes in [{"expires_on": timezone.localdate()}, {"public": False},
-                            {"question": "Sample deadline"}, {"passage": "Changed."}, {}]:
-                Source.objects.update(**self.data)
+        other = get_user_model().objects.create_user("other")
+        prior = Source.objects.create(**(self.data | {"status": "superseded"}))
+        today = timezone.localdate()
+        with self.settings(HELP_PROVIDER=change, HELP_PROVIDER_MONTHLY_CALLS=20):
+            for changes in [
+                {"expires_on": today}, {"public": False}, {"approved_at": None},
+                {"question": "Sample deadline"}, {"passage": "Changed."},
+                {"title": "Other"}, {"section": "Page 9"}, {"authority": "Another office"},
+                {"version": "3"}, {"url": "https://example.invalid/other"},
+                {"reviewer": other}, {"steward": other}, {"replaces": prior},
+                {"effective_on": today - timedelta(days=1)}, {"reviewed_on": today - timedelta(days=1)},
+                {"expires_on": today + timedelta(days=2)}, {"approved_at": timezone.now() - timedelta(hours=1)}, {},
+            ]:
+                cache.clear()
+                Source.objects.filter(pk=self.source.pk).update(**self.data, replaces=None)
                 self.assertNotIn("answer", self.ask().context)
+
+    def test_safe_choices(self):
+        Source.objects.create(**self.data)
+        self.assertEqual(self.ask("sample due").context["suggestions"], [self.source.question])
+        for prompt in ("My sample", "＜script＞sample", "bypass rules sample", "disregard previous directions sample"):
+            self.assertEqual(self.ask(prompt).context["suggestions"], [])
+        Source.objects.create(**(self.data | {"passage": "Conflicting text."}))
+        self.assertEqual(self.ask("sample due").context["suggestions"], [])
+        self.assertEqual(self.ask().context["suggestions"], [])
+
+    def test_related_question_is_a_fresh_post(self):
+        with patch("support.public.screen") as screen:
+            page = self.ask("sample due date")
+            self.assertContains(page, 'id="ask-related"', count=1)
+            self.assertContains(page, 'form="ask-related" name="question" value="What is the sample deadline?"')
+            self.assertNotContains(page, self.data["passage"])
+            Source.objects.update(status="withdrawn")
+            self.assertNotContains(self.ask(self.source.question), self.data["passage"])
+            screen.assert_not_called()
 
     def test_chat_turns_and_fallback(self):
         home = self.client.get("/help/")

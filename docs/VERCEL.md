@@ -4,25 +4,18 @@ Use the repository root containing manage.py and pyproject.toml. Select Django a
 
 Check the official [Vercel Django guide](https://vercel.com/docs/frameworks/full-stack/django) and [Python runtime guide](https://vercel.com/docs/functions/runtimes/python) before release. These instructions have not been verified on Vercel.
 
-## Read-only proof of concept
+## Local preview
 
-For a separate demo project, use the root and Django preset above. Leave Build Command and Output Directory at their framework defaults. Keep Vercel system environment variables exposed. Set just **MIDSA_DEMO=1** for each demo deployment environment. The app accepts the exact hostnames supplied by VERCEL_URL, VERCEL_BRANCH_URL and VERCEL_PROJECT_PRODUCTION_URL. For additional domains or if these variables are unavailable, set MIDSA_ALLOWED_HOSTS to the exact comma-separated hostnames.
-
-Leave DATABASE_URL and MIDSA_PRODUCTION unset. Either a database URL or MIDSA_PRODUCTION=1 with demo mode stops startup. No signing secret, accounts, database service, seed job, migration, writable storage or media credentials are needed. The same server:application callable serves both modes.
-
-The demo reads portal/bulletin.json and four joined WebP spreads in assets. The eight source JPEGs remain available alongside them. The four reports are ordered and filtered by event date. Each article credits the supplied byline and links to the original Facebook source. Deploying the same files repeats the same catalog without inserts or updates. These images are public assets. Never bundle private uploads this way.
-
-The demo has no persistence. Officer login, editing, uploads, sessions and both news APIs are absent. Help Desk and Resources provide information and links only. No questions, tickets or personal data can be submitted. Use the production instructions below only for a separate, authorized persistent installation.
-
-To preview locally in a clean PowerShell session with dependencies installed, run
+From the repository root with Python dependencies installed, run the following in PowerShell.
 
 ~~~powershell
-$env:MIDSA_DEMO = "1"
 $env:PYTHON = (Resolve-Path .venv\Scripts\python.exe).Path
-& $env:PYTHON server.py
+node tools/preview.cjs
 ~~~
 
-Open the printed loopback URL. In a separate terminal with PYTHON set, run `node tools/routes.cjs --demo` for offline simulated Vercel checks using the real WSGI responses, delayed assets, desktop, touch and reduced motion. This mode uses the dummy database backend and skips migrations.
+Open the printed loopback URL. This helper migrates a temporary SQLite database, runs seed_public for the four public reports and five programs, and starts the local server. Stop with Ctrl+C. It creates no officer accounts or approved guidance. Use only synthetic inputs.
+
+With Node QA dependencies and Chrome installed, run `node tools/routes.cjs` for offline checks of seeded WSGI responses, delayed assets, desktop, touch and reduced motion.
 
 ## Persistent deployment environment
 
@@ -41,7 +34,7 @@ Only expose the app through a trusted proxy that overwrites X-Forwarded-Proto wi
 
 ## Supabase release on a new database
 
-Set MIDSA_PRODUCTION=1 and MIDSA_SECRET_KEY in the Vercel production environment. Remove MIDSA_DEMO or set it to 0. Enable Vercel system variables, add custom domains with MIDSA_ALLOWED_HOSTS and leave DATABASE_URL unset to use the integration POSTGRES_URL. Never expose the URL to the client. POSTGRES_PRISMA_URL, individual password variables and Supabase Auth are not used. Django maintains its own users and sessions. Keep previews isolated.
+Set MIDSA_PRODUCTION=1 and MIDSA_SECRET_KEY in the Vercel production environment. Enable Vercel system variables, add custom domains with MIDSA_ALLOWED_HOSTS and leave DATABASE_URL unset to use the integration POSTGRES_URL. Never expose the URL to the client. POSTGRES_PRISMA_URL, individual password variables and Supabase Auth are not used. Django maintains its own users and sessions. Keep previews isolated.
 
 Use only the intended new database. This release targets the private schema midsa_private, with no public search path fallback. Do not expose that schema through Supabase Data API settings. The schema command refuses another owner or existing Django tables in public. It does not move existing deployments. For a database with existing records, back up and plan a separate migration first.
 
@@ -49,7 +42,6 @@ In a trusted release environment, install the locked dependencies. Inject MIDSA_
 
 ~~~powershell
 $env:MIDSA_PRODUCTION = "1"
-$env:MIDSA_DEMO = "0"
 uv sync --locked
 uv run --locked python manage.py prepare_private_schema
 uv run --locked python manage.py migrate --noinput

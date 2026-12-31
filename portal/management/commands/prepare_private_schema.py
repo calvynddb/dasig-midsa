@@ -14,7 +14,7 @@ class Command(BaseCommand):
         parser.add_argument("--check-only", action="store_true")
 
     def handle(self, check_only, **options):
-        if (settings.DEMO or not settings.PRODUCTION or settings.TRANSACTION_POOL
+        if (not settings.PRODUCTION or settings.TRANSACTION_POOL
                 or not os.environ.get("DATABASE_URL")):
             raise CommandError("Use an explicit direct or session DATABASE_URL for the release.")
         import psycopg

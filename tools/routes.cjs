@@ -1,32 +1,28 @@
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const sharp = require('sharp');
-const demo = process.argv.includes('--demo');
 const origin = 'http://127.0.0.1:18780';
 
 const {execFileSync} = require('node:child_process');
 const fixtures = JSON.parse(execFileSync(process.env.PYTHON || 'python', ['-'], {
   maxBuffer: 16000000, input: `import base64, json, tempfile, os
 data = tempfile.TemporaryDirectory()
-demo = ${demo ? "True" : "False"}
 os.environ.update(MIDSA_DATA_DIR=data.name, MIDSA_ALLOWED_HOSTS="127.0.0.1", MIDSA_SECRET_KEY="synthetic",
                   MIDSA_HELP_PROVIDER="", MIDSA_HTTPS="0", DJANGO_SETTINGS_MODULE="portal.settings",
-                  VERCEL="", VERCEL_ENV="", MIDSA_PRODUCTION="", MIDSA_DEMO="", DATABASE_URL="")
-if demo:
-    os.environ.update(VERCEL="1", VERCEL_URL="preview.example", MIDSA_DEMO="1", MIDSA_SECRET_KEY="",
-                      MIDSA_ALLOWED_HOSTS="", VERCEL_PROJECT_PRODUCTION_URL="", VERCEL_BRANCH_URL="")
+                  VERCEL="", VERCEL_ENV="", MIDSA_PRODUCTION="", DATABASE_URL="")
 from server import application
 from django.core.management import call_command
 from django.test import RequestFactory
-if not demo:
-    call_command("migrate", interactive=False, verbosity=0)
+call_command("migrate", interactive=False, verbosity=0)
+from io import StringIO
+call_command("seed_public", stdout=StringIO())
 
 def get(path):
     headers = {}
     def start(status, fields):
         assert status.startswith("200"), (path, status)
         headers.update(fields)
-    host = "preview.example" if demo else "127.0.0.1:18780"
+    host = "127.0.0.1:18780"
     response = application(RequestFactory().get(path, HTTP_HOST=host, HTTP_X_FORWARDED_PROTO="https").environ, start)
     try:
         data = b"".join(response)
@@ -37,19 +33,15 @@ def get(path):
 paths = ["/", "/news.html", "/resources/", "/help/", "/about/", "/site.css", "/site.js",
          "/workspace.css", "/workspace.js", "/help/style.css", "/help/ask.js", "/assets/manrope.woff2",
          "/assets/montserrat.woff2", "/assets/gsap-3.15.1.min.js", "/assets/logo.png"]
-if demo:
-    from portal.demo import catalog
-    from django.test import Client
-    paths = [p for p in paths if not p.startswith("/workspace") and p not in ("/help/style.css", "/help/ask.js")]
-    for item in catalog():
-        paths.extend(["/article.html?slug=" + item.slug, item.image])
-    client = Client(HTTP_HOST="preview.example", HTTP_X_FORWARDED_PROTO="https")
-    for private in ("/api/news", "/api/admin/news", "/officers/", "/officers/login/", "/uploads/test.jpg"):
-        assert client.get(private).status_code == 404
-    assert client.post("/help/").status_code == 405
-    assert client.get("/", HTTP_HOST="other.invalid").status_code == 400
-    assert client.get("/news.html?q=mangrove").content.count(b'class="card"') == 1
-    assert not os.listdir(data.name)
+from portal.catalog import catalog
+from django.test import Client
+paths.append("/assets/program-penguin.webp")
+for item in catalog():
+    paths.extend(["/article.html?slug=" + item.slug, item.image])
+    paths.extend(f"{item.preview_path}-{width}.webp" for width in (480, 768, 1200))
+client = Client(HTTP_HOST="127.0.0.1", enforce_csrf_checks=True)
+assert client.get("/", HTTP_HOST="other.invalid").status_code == 400
+assert client.get("/news.html?q=mangrove").content.count(b'class="card"') == 1
 print(json.dumps({p:get(p) for p in paths}))
 from django.db import connections
 connections.close_all()
@@ -138,55 +130,57 @@ async function check(engine, width, reducedMotion) {
     }
     await session.send('Page.stopScreencast');
     for (const path of ['/site.css','/site.js','/assets/manrope.woff2']) assert.ok(assets.has(path),path);
-    if (!demo) {
-      for (const path of ['/workspace.css','/help/style.css']) assert.ok(assets.has(path),path);
-    } else {
-      const reports = require('../portal/bulletin.json');
-      async function checkSpread(container, report) {
-        const image = container.locator('img').first();
-        await image.scrollIntoViewIfNeeded();
-        await image.evaluate(img => img.decode());
-        assert.equal(await image.getAttribute('src'),'/assets/'+report.slug+'.webp');
-        const valid = await container.evaluate(root => {
-          const img = root.querySelector('img');
-          const box = img.getBoundingClientRect();
-          const separate = [...root.querySelectorAll('h1,h2,h3,p,.meta')].every(el => {
-            const r = el.getBoundingClientRect();
-            return r.bottom <= box.top || r.top >= box.bottom || r.right <= box.left || r.left >= box.right;
-          });
-          return separate && img.naturalWidth === 2160 && img.naturalHeight === 1080 &&
-            Math.abs(box.width - 2*box.height) < 1 && box.width > 0 && box.left >= 0 &&
-            box.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth &&
-            getComputedStyle(img).objectFit === 'contain';
+    for (const path of ['/workspace.css','/help/style.css']) assert.ok(assets.has(path),path);
+    const reports = require('../portal/bulletin.json');
+    async function checkSpread(container, report) {
+      const image = container.locator('img').first();
+      await image.scrollIntoViewIfNeeded();
+      await image.evaluate(img => img.decode());
+      assert.equal(await image.getAttribute('src'),'/assets/'+report.slug+'.webp');
+      const valid = await container.evaluate(root => {
+        const img = root.querySelector('img');
+        const box = img.getBoundingClientRect();
+        const separate = [...root.querySelectorAll('h1,h2,h3,p,.meta')].every(el => {
+          const r = el.getBoundingClientRect();
+          return r.bottom <= box.top || r.top >= box.bottom || r.right <= box.left || r.left >= box.right;
         });
-        assert.ok(valid, report.slug+' spread at '+width);
-      }
-      for (const grid of ['#stories','#grid']) {
-        if (grid === '#grid') await page.goto(origin+'/news.html');
-        const cards = page.locator(grid+' .card');
-        assert.equal(await cards.count(),4);
-        for (const card of await cards.all()) {
-          const slug = new URL(await card.getAttribute('href'),origin).searchParams.get('slug');
-          const report = reports.find(item => item.slug === slug);
-          const words = report.paragraphs[0].split(/\s+/);
-          const expected = words.slice(0,35).join(' ').replace(/[.,;:!?…—–-]+$/u,'')+'....';
-          assert.equal(await card.locator('p').textContent(),expected);
-          await checkSpread(card,report);
-        }
-      }
-      for (const report of reports) {
-        await page.goto(origin+'/article.html?slug='+report.slug);
-        const article = page.locator('#article');
-        await checkSpread(article,report);
-        assert.equal(await article.locator('h1').textContent(),report.title);
-        assert.deepEqual(await article.locator('.prose p').allTextContents(),report.paragraphs);
-        assert.deepEqual(await article.locator('.edition-credit p').allTextContents(),[report.byline,report.hashtags]);
-        assert.equal(await article.locator('.edition-credit a').getAttribute('href'),report.source);
-        assert.equal(await article.locator('.spread-link').getAttribute('href'),'/assets/'+report.slug+'.webp');
-        assert.equal(await article.locator('.summary,.bulletin').count(),0);
-      }
-      console.log(width,reducedMotion,'4 spreads, exact leads and full articles');
+        const original = img.getAttribute('src');
+        const current = new URL(img.currentSrc).pathname;
+        const validSource = root.id === 'article'
+          ? current === original && img.naturalWidth === 2160 && img.naturalHeight === 1080
+          : [480,768,1200].some(width => current === original.replace('.webp','-'+width+'.webp'));
+        return separate && validSource && Math.abs(img.naturalWidth - 2*img.naturalHeight) <= 1 &&
+          Math.abs(box.width - 2*box.height) < 1 && box.width > 0 && box.left >= 0 &&
+          box.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth &&
+          getComputedStyle(img).objectFit === 'contain';
+      });
+      assert.ok(valid, report.slug+' spread at '+width);
     }
+    for (const grid of ['#stories','#grid']) {
+      if (grid === '#grid') await page.goto(origin+'/news.html');
+      const cards = page.locator(grid+' .card');
+      assert.equal(await cards.count(),4);
+      for (const card of await cards.all()) {
+        const slug = new URL(await card.getAttribute('href'),origin).searchParams.get('slug');
+        const report = reports.find(item => item.slug === slug);
+        const words = report.paragraphs[0].split(/\s+/);
+        const expected = words.slice(0,35).join(' ').replace(/[.,;:!?…—–-]+$/u,'')+'....';
+        assert.equal(await card.locator('p').textContent(),expected);
+        await checkSpread(card,report);
+      }
+    }
+    for (const report of reports) {
+      await page.goto(origin+'/article.html?slug='+report.slug);
+      const article = page.locator('#article');
+      await checkSpread(article,report);
+      assert.equal(await article.locator('h1').textContent(),report.title);
+      assert.deepEqual(await article.locator('.prose p').allTextContents(),report.paragraphs);
+      assert.deepEqual(await article.locator('.edition-credit p').allTextContents(),[report.byline,report.hashtags]);
+      assert.equal(await article.locator('.edition-credit a').getAttribute('href'),report.source);
+      assert.equal(await article.locator('.spread-link').getAttribute('href'),'/assets/'+report.slug+'.webp');
+      assert.equal(await article.locator('.summary,.bulletin').count(),0);
+    }
+    console.log(width,reducedMotion,'4 spreads, exact leads and full articles');
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 }
