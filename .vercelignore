@@ -8,8 +8,5 @@ uploads/
 news.json*
 node_modules/
 docs/
-tools/
-package.json
-package-lock.json
 **/__pycache__/
 firebase-applet-config.json

@@ -157,6 +157,10 @@ app.use((err, req, res, _next) => {
 const HOST = process.env.HOST || '0.0.0.0';
 const PORT = Number(process.env.PORT || 3000);
 
-app.listen(PORT, HOST, () => {
-  console.log(`MIDSA server listening on http://${HOST}:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, HOST, () => {
+    console.log(`MIDSA server listening on http://${HOST}:${PORT}`);
+  });
+}
+
+export default app;

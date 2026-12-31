@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   addDays,
   hashPassword,
@@ -7,6 +8,8 @@ import {
   randomToken,
   slugify,
 } from './helpers.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const ACADEMIC_YEAR = '2026–2027';
 export const COHORTS = [
@@ -237,7 +240,9 @@ export function createStore() {
   }
 
   // Load bulletin stories from data/bulletin.json
-  const bulletinPath = path.resolve(process.cwd(), 'data', 'bulletin.json');
+  const moduleBulletinPath = path.resolve(__dirname, '..', 'data', 'bulletin.json');
+  const cwdBulletinPath = path.resolve(process.cwd(), 'data', 'bulletin.json');
+  const bulletinPath = fs.existsSync(moduleBulletinPath) ? moduleBulletinPath : cwdBulletinPath;
   if (fs.existsSync(bulletinPath)) {
     const raw = fs.readFileSync(bulletinPath, 'utf-8').replace(/^\uFEFF/, '');
     const reports = JSON.parse(raw);

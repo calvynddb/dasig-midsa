@@ -19,6 +19,7 @@ function collectFiles(dir, exts, out = []) {
 
 const jsFiles = [
   ...fs.readdirSync('.').filter((n) => n.endsWith('.js') || n.endsWith('.mjs')),
+  ...collectFiles('api', ['.js', '.mjs']),
   ...collectFiles('src', ['.js', '.mjs']),
   ...collectFiles('public', ['.js', '.mjs']),
   ...collectFiles('tools', ['.cjs']),
